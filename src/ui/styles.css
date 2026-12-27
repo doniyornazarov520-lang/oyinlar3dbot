@@ -163,3 +163,12 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* Telegram butun ekran rejimida uning tugmalari ustiga chiqib qolmaslik */
 :root { --st: calc(env(safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
 .rotate { z-index: 40; }
+
+/* Xona kodi va chat: sozlamalar tugmasi yonida, pastdagi boshqaruvni to'smaydi */
+.online .corner { left: auto; bottom: auto; top: calc(10px + var(--st)); right: calc(68px + var(--sr)); }
+.online .corner button { height: 42px; min-width: 42px; padding: 0 10px; border-radius: 10px; }
+.online .chat { left: auto; bottom: auto; top: calc(60px + var(--st)); right: calc(16px + var(--sr)); }
+@media (pointer: coarse) and (max-height: 560px), (max-width: 860px) {
+  .online .corner { top: calc(6px + var(--st)); }
+  .online .chat { top: calc(52px + var(--st)); }
+}

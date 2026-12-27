@@ -27,8 +27,8 @@ export default function Online({ game, lobby }: { game: NetGame; lobby: boolean 
     <div className="online" onKeyDown={(e) => e.stopPropagation()}>
       {room && (
         <div className="corner">
-          <button onClick={() => setShow(!show)}>{show ? room.code : t.code}</button>
-          <button onClick={() => setChat(!chat)}>{t.chat}</button>
+          <button aria-label={t.code} title={t.code} onClick={() => setShow(!show)}>{show ? room.code : '🔑'}</button>
+          <button aria-label={t.chat} title={t.chat} onClick={() => setChat(!chat)}>💬</button>
         </div>
       )}
       {room && chat && (
