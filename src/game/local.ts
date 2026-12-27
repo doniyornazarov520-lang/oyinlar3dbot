@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, createGame, nextRandom, reduce, viewFor } from './eng
 import type { Action, GameState, PlayerView, Settings } from './types';
 
 export interface Speech { id: number; text: string }
-export interface Snapshot { view: PlayerView; speech: Speech | null; paused: boolean; settings: Settings }
+export interface Snapshot { looks?: string[]; view: PlayerView; speech: Speech | null; paused: boolean; settings: Settings }
 
 export interface GameTransport {
   snapshot(): Snapshot;

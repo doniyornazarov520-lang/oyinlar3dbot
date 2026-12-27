@@ -11,8 +11,10 @@ import { webhook, setupBot, SECRET } from './bot';
 
 const TOKEN = process.env.BOT_TOKEN ?? '';
 const BOTS = ['Viktor', 'Malika', 'Rustam', 'Nilufar', 'Don Karim', 'Aziz'];
-interface User { ws: WebSocket; id: string; name: string; room?: Room; said: number }
-interface Room { code: string; open: boolean; host: string; seats: (string | null)[]; names: string[]; game: LocalGame; playing: boolean; ready: Set<number>; phase: string }
+interface User { ws: WebSocket; id: string; name: string; g: 'm' | 'f'; room?: Room; said: number }
+interface Room { code: string; open: boolean; host: string; seats: (string | null)[]; names: string[]; game: LocalGame; looks: string[]; playing: boolean; ready: Set<number>; phase: string }
+const BOT_G = ['m', 'f', 'm', 'f', 'm', 'm'] as const;
+const LOOKS = { m: ['victor', 'rustam', 'don', 'self'], f: ['malika', 'nilufar'] };
 const users = new Map<string, User>(), rooms = new Map<string, Room>();
 const send = (u: User | undefined, m: object) => u?.ws.readyState === 1 && u.ws.send(JSON.stringify(m));
 const members = (r: Room) => r.seats.flatMap((id, seat) => (id && users.get(id) ? [{ seat, u: users.get(id)! }] : []));
@@ -42,7 +44,7 @@ function audience(r: Room, seat: number): User[] {
 }
 function broadcast(r: Room) {
   if (!r.playing) return;
-  for (const { seat, u } of members(r)) send(u, { t: 'snap', snap: rotate(r.game.viewOf(seat), seat), hear: audience(r, seat).map((x) => x.id) });
+  for (const { seat, u } of members(r)) send(u, { t: 'snap', snap: rotate({ ...r.game.viewOf(seat), looks: r.looks }, seat), hear: audience(r, seat).map((x) => x.id) });
 }
 function leave(u: User) {
   const r = u.room;
@@ -72,7 +74,7 @@ function newCode() {
 function handle(u: User, m: any) {
   const r = u.room;
   if (m.t === 'create' && !r) {
-    const room: Room = { code: newCode(), open: !!m.open, host: u.id, seats: Array(6).fill(null), names: [], game: new LocalGame(randomInt(2 ** 31)), playing: false, ready: new Set(), phase: '' };
+    const room: Room = { code: newCode(), open: !!m.open, host: u.id, seats: Array(6).fill(null), names: [], looks: [], game: new LocalGame(randomInt(2 ** 31)), playing: false, ready: new Set(), phase: '' };
     room.game.subscribe(() => broadcast(room));
     rooms.set(room.code, room); enter(u, room);
   } else if (m.t === 'join' && !r) {
@@ -84,7 +86,12 @@ function handle(u: User, m: any) {
   else if (m.t === 'leave') leave(u);
   else if (m.t === 'start' && r.host === u.id && !r.playing) {
     let b = 0;
-    r.game.names = r.seats.map((id) => (id ? users.get(id)!.name : BOTS[b++]));
+    const used = { m: 0, f: 0 }, gender: ('m' | 'f')[] = [];
+    r.game.names = r.seats.map((id, i) => {
+      if (id) { const x = users.get(id)!; gender[i] = x.g; return x.name; }
+      gender[i] = BOT_G[b]; return BOTS[b++];
+    });
+    r.looks = gender.map((g) => LOOKS[g][used[g]++ % LOOKS[g].length]);
     r.game.humans = new Set(members(r).map((x) => x.seat));
     r.playing = true; r.game.start(DEFAULT_SETTINGS);
   } else if (m.t === 'chat') {
@@ -135,7 +142,7 @@ new WebSocketServer({ server: http, path: '/ws', maxPayload: 32_000 }).on('conne
         if (!id) return ws.close();
         const old = users.get(id);
         if (old) { leave(old); old.ws.close(); }
-        u = { ws, id, name: String(m.name).slice(0, 16) || 'Mehmon', said: 0 };
+        u = { ws, id, name: String(m.name).slice(0, 16) || 'Mehmon', g: m.g === 'f' ? 'f' : 'm', said: 0 };
         users.set(id, u);
       } else if (u) handle(u, m);
     } catch (e) { console.error(e); }

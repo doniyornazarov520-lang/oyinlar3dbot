@@ -122,6 +122,7 @@ export default function App() {
   useEffect(() => {
     const s = stageRef.current; if (!s) return;
     s.onPick = select;
+    if (snap.looks) s.setLooks(snap.looks);
     s.onQuality = (q) => setNotice(`Silliqlik uchun grafika «${q === 'low' ? 'Past' : "O'rta"}» darajaga tushirildi.`);
     const awake = v.myRole === 'mafia' ? Object.entries(v.knownRoles).filter(([, r]) => r === 'mafia').map(([i]) => Number(i)) : [];
     s.apply({ alive: v.players.map((p) => p.alive), speaking: snap.speech?.id ?? null, meSpeaking, night: v.phase === 'night', awake, selected: picking ? selected : null });

@@ -10,6 +10,7 @@ export class NetGame implements GameTransport {
   net: Net = { connected: false, room: null, rooms: [], chat: [], error: '' };
   name = q.get('n') || tg()?.initDataUnsafe?.user?.first_name || 'Mehmon';
   private ws!: WebSocket;
+  gender = q.get('g') === 'f' ? 'f' : 'm';
   private idle = new LocalGame().snapshot();
   private last: Snapshot = this.idle;
   private subs = new Set<(s: Snapshot) => void>();
@@ -21,7 +22,7 @@ export class NetGame implements GameTransport {
   constructor() { this.connect(); }
   private connect() {
     this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    this.ws.onopen = () => { this.net.connected = true; this.send({ t: 'hello', init: tg()?.initData ?? '', name: this.name }); this.onNet(); };
+    this.ws.onopen = () => { this.net.connected = true; this.send({ t: 'hello', init: tg()?.initData ?? '', name: this.name, g: this.gender }); this.onNet(); };
     this.ws.onclose = () => { this.net.connected = false; this.clear(); setTimeout(() => this.connect(), 2000); };
     this.ws.onmessage = (e) => this.receive(JSON.parse(e.data));
   }

@@ -159,3 +159,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .online .chat{position:fixed;z-index:32;left:8px;bottom:60px;width:min(300px,80vw);background:rgba(14,9,6,.92);color:#eadfc8;padding:8px}
 .online .chat div{max-height:30vh;overflow:auto;font-size:13px}
 .online .chat input{width:100%;box-sizing:border-box;cursor:text}
+
+/* Telegram butun ekran rejimida uning tugmalari ustiga chiqib qolmaslik */
+:root { --st: calc(env(safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+.rotate { z-index: 40; }

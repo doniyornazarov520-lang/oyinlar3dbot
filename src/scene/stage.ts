@@ -7,6 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Character, addFedora } from './character';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildRoom, seatPosition, type Room } from './room';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -57,6 +58,27 @@ export class Stage {
   onFrame: (heads: { x: number; y: number; visible: boolean }[], dt: number) => void = () => {};
   onQuality: (q: Quality) => void = () => {};
 
+  private gltfs: GLTF[] = [];
+  private looks: string[] = [...MODELS];
+
+  /** O'rindiqlardagi personajlarni o'yinchilarning jinsiga qarab almashtiradi. */
+  setLooks(looks: string[]) {
+    if (!this.gltfs.length) return;
+    looks.forEach((id, seat) => { if (this.looks[seat] !== id) { this.looks[seat] = id; this.seatCharacter(seat); } });
+  }
+
+  private seatCharacter(seat: number) {
+    if (this.characters[seat]) this.scene.remove(this.characters[seat].root);
+    const id = this.looks[seat];
+    const model = clone(this.gltfs[MODELS.indexOf(id as (typeof MODELS)[number])].scene);
+    model.traverse((o) => { if (o instanceof THREE.Mesh) o.material = (o.material as THREE.Material).clone(); });
+    const c = new Character({ scene: model } as unknown as GLTF, seat);
+    this.scene.add(c.root);
+    this.characters[seat] = c;
+    if (seat === 0) c.head.scale.setScalar(0.001); // o'z boshimiz ko'rinmaydi
+    else if (id === 'don') addFedora(c);
+  }
+
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -98,20 +120,14 @@ export class Stage {
       onProgress(++done / MODELS.length);
       return g;
     }));
-    gltfs.forEach((g, seat) => {
-      const c = new Character(g, seat);
-      this.scene.add(c.root);
-      this.characters[seat] = c;
-      if (seat === 0) {
-        // O'z tanamiz: bosh va soch yashiriladi, qo'llar stol ustida ko'rinadi.
-        c.head.scale.setScalar(0.001);
-      } else {
-        const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
-        hit.position.copy(seatPosition(seat, 1.42)).setY(1.02); hit.userData.seat = seat;
-        this.scene.add(hit); this.hits.push(hit);
-      }
+    this.gltfs = gltfs;
+    MODELS.forEach((_, seat) => {
+      this.seatCharacter(seat);
+      if (seat === 0) return;
+      const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.copy(seatPosition(seat, 1.42)).setY(1.02); hit.userData.seat = seat;
+      this.scene.add(hit); this.hits.push(hit);
     });
-    addFedora(this.characters[5]);
     this.bindInput();
     this.setQuality(this.quality);
     this.renderer.setAnimationLoop((ms) => this.frame(ms));

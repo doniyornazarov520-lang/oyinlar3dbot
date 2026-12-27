@@ -1,11 +1,16 @@
 // Platforma adapteri: brauzer / Telegram Mini App / (keyin) desktop va mobil qobiq.
-interface TelegramWebApp { ready(): void; expand(): void; disableVerticalSwipes?(): void; requestFullscreen?(): void; lockOrientation?(): void }
+interface TelegramWebApp { ready(): void; expand(): void; disableVerticalSwipes?(): void; isVersionAtLeast?(v: string): boolean; unlockOrientation?(): void; requestFullscreen?(): void; lockOrientation?(): void }
 const tg = () => (window as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp;
 
 export function initPlatform() {
   const app = tg();
   if (!app) return;
   app.ready(); app.expand(); app.disableVerticalSwipes?.();
+  if (!app.isVersionAtLeast?.('8.0')) return;
+  app.requestFullscreen?.(); // kompyuterda butun ekran
+  // telefonda: yonboshlaganda shu holatda qulflanadi
+  const orient = () => (matchMedia('(orientation: landscape)').matches ? app.lockOrientation?.() : app.unlockOrientation?.());
+  orient(); addEventListener('resize', orient);
 }
 
 /** Faqat foydalanuvchi bosgan paytda chaqiriladi. */
