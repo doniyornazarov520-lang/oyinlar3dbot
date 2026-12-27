@@ -26,7 +26,7 @@ export class NetGame implements GameTransport {
     if (!sp || !key) return this.player.pause();
     const g = ['malika', 'nilufar'].includes(s.looks?.[sp.id] ?? '') ? 'f' : 'm';
     const hash = [...s.view.players[sp.id].name].reduce((h, c) => h + c.charCodeAt(0), 0);
-    this.player.src = `${import.meta.env.BASE_URL}voice/${g}/${sp.clip}.mp3`;
+    this.player.src = `${import.meta.env.BASE_URL}voice/${['en', 'ru'].includes(q.get('l') ?? '') ? q.get('l') + '/' : ''}${g}/${sp.clip}.mp3`;
     this.player.defaultPlaybackRate = this.player.playbackRate = [0.92, 0.96, 1, 1.05, 1.1][hash % 5];
     this.player.preservesPitch = false;
     void this.player.play().catch(() => {});
