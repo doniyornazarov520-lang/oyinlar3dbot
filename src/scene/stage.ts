@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Character, addFedora } from './character';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { buildRoom, seatPosition, type Room } from './room';
+import { buildRoom, seatPosition, setSeats, SEATS, SEAT_RADIUS, type Room } from './room';
 
 export type Quality = 'low' | 'medium' | 'high';
 export const MODELS = ['self', 'victor', 'malika', 'rustam', 'nilufar', 'don'];
@@ -31,7 +31,7 @@ export interface StageState {
 const YAW_LIMIT = THREE.MathUtils.degToRad(100);
 const PITCH_MIN = THREE.MathUtils.degToRad(-48);
 const PITCH_MAX = THREE.MathUtils.degToRad(20);
-const EYE = new THREE.Vector3(0, 1.26, 1.34);
+const EYE = new THREE.Vector3(0, 1.26, 1.34); // z stol kattaligiga qarab o'zgaradi
 
 export class Stage {
   private renderer: THREE.WebGLRenderer;
@@ -64,7 +64,31 @@ export class Stage {
   /** O'rindiqlardagi personajlarni o'yinchilarning jinsiga qarab almashtiradi. */
   setLooks(looks: string[]) {
     if (!this.gltfs.length) return;
+    if (looks.length !== SEATS) return this.rebuild(looks);
     looks.forEach((id, seat) => { if (this.looks[seat] !== id) { this.looks[seat] = id; this.seatCharacter(seat); } });
+  }
+
+  /** O'rinlar soni o'zgarsa, xona, stol va personajlar qaytadan quriladi. */
+  private rebuild(looks: string[]) {
+    this.scene.remove(this.room.group, ...this.characters.map((c) => c.root), ...this.hits);
+    this.characters = []; this.hits = [];
+    setSeats(looks.length);
+    EYE.z = SEAT_RADIUS - 0.12;
+    this.room = buildRoom();
+    this.scene.add(this.room.group);
+    this.looks = [...looks];
+    this.seatAll();
+    this.setQuality(this.quality);
+  }
+
+  private seatAll() {
+    this.looks.forEach((_, seat) => {
+      this.seatCharacter(seat);
+      if (seat === 0) return;
+      const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.copy(seatPosition(seat, SEAT_RADIUS - 0.04)).setY(1.02); hit.userData.seat = seat;
+      this.scene.add(hit); this.hits.push(hit);
+    });
   }
 
   private seatCharacter(seat: number) {
@@ -121,13 +145,7 @@ export class Stage {
       return g;
     }));
     this.gltfs = gltfs;
-    MODELS.forEach((_, seat) => {
-      this.seatCharacter(seat);
-      if (seat === 0) return;
-      const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
-      hit.position.copy(seatPosition(seat, 1.42)).setY(1.02); hit.userData.seat = seat;
-      this.scene.add(hit); this.hits.push(hit);
-    });
+    this.seatAll();
     this.bindInput();
     this.setQuality(this.quality);
     this.renderer.setAnimationLoop((ms) => this.frame(ms));
@@ -202,7 +220,7 @@ export class Stage {
 
   /** Kamerani tanlangan o'yinchiga buradi. */
   focus(seat: number) {
-    const d = seatPosition(seat, 1.4).setY(1.17).sub(EYE);
+    const d = seatPosition(seat, SEAT_RADIUS - 0.06).setY(1.17).sub(EYE);
     this.goalYaw = THREE.MathUtils.clamp(Math.atan2(-d.x, -d.z), -YAW_LIMIT, YAW_LIMIT);
     this.goalPitch = THREE.MathUtils.clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)) - 0.06, PITCH_MIN, PITCH_MAX);
   }
@@ -230,7 +248,8 @@ export class Stage {
     const n = this.nightMix;
     this.key.intensity = 24 * (1 - 0.92 * n);
     this.key.color.setHex(0xffc98a).lerp(new THREE.Color(0x5670c8), n);
-    this.fill.intensity = 2.6 * (1 - 0.87 * n);
+    this.fill.intensity = 2.6 * (SEATS > 6 ? 2 : 1) * (1 - 0.87 * n);
+    this.fill.distance = SEATS > 6 ? 6 : 4.2;
     this.fill.color.setHex(0xffd2a8).lerp(new THREE.Color(0x7088dd), n);
     this.ambient.intensity = 0.55 - 0.2 * n;
     this.ambient.color.setHex(0xffe2c0).lerp(new THREE.Color(0x6a86d8), n);

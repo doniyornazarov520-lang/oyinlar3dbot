@@ -4,10 +4,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as tx from './textures';
 import { rnd } from './textures';
 
-export const SEAT_RADIUS = 1.46;
+export let SEATS = 6, SEAT_RADIUS = 1.46;
+let grow = 0; // 10 kishilik stol shuncha metrga kengroq
+export function setSeats(n: number) { SEATS = n; grow = n > 6 ? 0.6 : 0; SEAT_RADIUS = 1.46 + grow; }
 export const TABLE_RADIUS = 1.12;
 export const TABLE_TOP = 0.76;
-export const seatAngle = (i: number) => (i / 6) * Math.PI * 2;
+export const seatAngle = (i: number) => (i / SEATS) * Math.PI * 2;
 export const seatPosition = (i: number, r = SEAT_RADIUS) => new THREE.Vector3(Math.sin(seatAngle(i)) * r, 0, Math.cos(seatAngle(i)) * r);
 
 export interface Room {
@@ -64,7 +66,7 @@ export function buildRoom(): Room {
   // ---------- Qobiq: pol, devorlar, shift ----------
   const HALF = 4.3, H = 3.5;
   const floor = add(new THREE.PlaneGeometry(HALF * 2, HALF * 2), M.floor, 0, 0, 0); floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
-  const rugMesh = add(new THREE.CircleGeometry(2.55, 72), mat({ map: tx.rug(), roughness: 1 }), 0, 0.006, 0); rugMesh.rotation.x = -Math.PI / 2; rugMesh.castShadow = false;
+  const rugMesh = add(new THREE.CircleGeometry(2.55 + grow, 72), mat({ map: tx.rug(), roughness: 1 }), 0, 0.006, 0); rugMesh.rotation.x = -Math.PI / 2; rugMesh.castShadow = false;
   const ceil = add(new THREE.PlaneGeometry(HALF * 2, HALF * 2), M.ceil, 0, H, 0); ceil.rotation.x = Math.PI / 2;
   for (const x of [-2.8, 0, 2.8]) { add(box(0.18, 0.16, HALF * 2), M.woodDark, x, H - 0.08, 0); add(box(HALF * 2, 0.12, 0.16), M.woodDark, 0, H - 0.06, x); }
 
@@ -159,9 +161,9 @@ export function buildRoom(): Room {
   sconce(Math.PI, -1.15, false); sconce(Math.PI, 1.15, true);
 
   // ---------- Stol ----------
-  add(lathe([[0, 0.69], [1.0, 0.69], [1.08, 0.7], [TABLE_RADIUS, 0.725], [1.135, 0.75], [1.11, 0.775], [1.06, 0.78], [1.02, TABLE_TOP], [0, TABLE_TOP]], 96), M.wood, 0, 0, 0);
-  const inlay = add(new THREE.CircleGeometry(0.8, 72), M.felt, 0, TABLE_TOP + 0.002, 0); inlay.rotation.x = -Math.PI / 2;
-  const ring = add(new THREE.TorusGeometry(0.81, 0.012, 10, 96), M.brass, 0, TABLE_TOP + 0.002, 0); ring.rotation.x = Math.PI / 2;
+  add(lathe([[0, 0.69], [1.0 + grow, 0.69], [1.08 + grow, 0.7], [TABLE_RADIUS + grow, 0.725], [1.135 + grow, 0.75], [1.11 + grow, 0.775], [1.06 + grow, 0.78], [1.02 + grow, TABLE_TOP], [0, TABLE_TOP]], 96), M.wood, 0, 0, 0);
+  const inlay = add(new THREE.CircleGeometry(0.8 + grow, 72), M.felt, 0, TABLE_TOP + 0.002, 0); inlay.rotation.x = -Math.PI / 2;
+  const ring = add(new THREE.TorusGeometry(0.81 + grow, 0.012, 10, 96), M.brass, 0, TABLE_TOP + 0.002, 0); ring.rotation.x = Math.PI / 2;
   add(lathe([[0, 0], [0.58, 0], [0.56, 0.05], [0.3, 0.09], [0.17, 0.2], [0.13, 0.42], [0.2, 0.56], [0.34, 0.69], [0, 0.69]]), M.woodDark, 0, 0, 0);
 
   // Stol ustidagi buyumlar
@@ -171,17 +173,17 @@ export function buildRoom(): Room {
     flame(x, TABLE_TOP + h + 0.055, z, 0.085, i === 0 ? [0xffa040, 1.1, 3] : undefined);
   });
   const docMat = [mat({ map: tx.paper('DOSYE № 7'), roughness: 0.85 }), mat({ map: tx.paper('GUVOHNOMA'), roughness: 0.85 })];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < SEATS; i++) {
     const a = seatAngle(i), g = new THREE.Group(); g.rotation.y = a; statics.add(g);
-    const d = add(new THREE.PlaneGeometry(0.19, 0.27), docMat[i % 2], 0.22, TABLE_TOP + 0.005 + (i % 3) * 0.0008, 0.74, g);
+    const d = add(new THREE.PlaneGeometry(0.19, 0.27), docMat[i % 2], 0.22, TABLE_TOP + 0.005 + (i % 3) * 0.0008, 0.74 + grow, g);
     d.rotation.set(-Math.PI / 2, 0, 0.3 - (i % 3) * 0.3);
-    add(cyl(0.038, 0.032, 0.085, 20), M.glass, -0.27, TABLE_TOP + 0.045, 0.82, g).castShadow = false;
-    add(cyl(0.033, 0.029, 0.028, 20), M.liquor, -0.27, TABLE_TOP + 0.018, 0.82, g);
-    if (i !== 0) add(box(0.075, 0.004, 0.11, 0.002), M.velvet, 0.02, TABLE_TOP + 0.004, 0.86, g);
+    add(cyl(0.038, 0.032, 0.085, 20), M.glass, -0.27, TABLE_TOP + 0.045, 0.82 + grow, g).castShadow = false;
+    add(cyl(0.033, 0.029, 0.028, 20), M.liquor, -0.27, TABLE_TOP + 0.018, 0.82 + grow, g);
+    if (i !== 0) add(box(0.075, 0.004, 0.11, 0.002), M.velvet, 0.02, TABLE_TOP + 0.004, 0.86 + grow, g);
   }
 
   // ---------- Stullar ----------
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < SEATS; i++) {
     const c = new THREE.Group();
     c.position.copy(seatPosition(i, SEAT_RADIUS + 0.04)); c.rotation.y = seatAngle(i) + Math.PI; statics.add(c);
     // lokal +z — stol tomonga

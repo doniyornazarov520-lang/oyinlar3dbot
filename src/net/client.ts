@@ -1,8 +1,8 @@
 import { LocalGame, NAMES, type GameTransport, type Snapshot } from '../game/local';
 import type { Settings } from '../game/types';
 
-export interface RoomInfo { code: string; open: boolean; host: boolean; names: string[] }
-export interface Net { connected: boolean; room: RoomInfo | null; rooms: { code: string; host: string; count: number }[]; chat: string[]; error: string }
+export interface RoomInfo { code: string; open: boolean; size: number; host: boolean; names: string[] }
+export interface Net { connected: boolean; room: RoomInfo | null; rooms: { code: string; host: string; count: number; size: number }[]; chat: string[]; error: string }
 const q = new URLSearchParams(location.search);
 const tg = () => (window as any).Telegram?.WebApp;
 
@@ -34,7 +34,7 @@ export class NetGame implements GameTransport {
   }
   private receive(m: any) {
     if (m.t === 'snap') {
-      NAMES.splice(0, 6, ...m.snap.view.players.map((p: any) => p.name));
+      NAMES.splice(0, NAMES.length, ...m.snap.view.players.map((p: any) => p.name));
       this.hear = m.hear; this.route(); this.push(m.snap);
     } else if (m.t === 'room') {
       this.net.room = m; this.net.error = '';

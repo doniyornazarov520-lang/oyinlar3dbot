@@ -122,7 +122,7 @@ export default function App() {
   useEffect(() => {
     const s = stageRef.current; if (!s) return;
     s.onPick = select;
-    if (snap.looks) s.setLooks(snap.looks);
+    s.setLooks(snap.looks ?? [...MODELS]);
     s.onQuality = (q) => setNotice(`Silliqlik uchun grafika «${q === 'low' ? 'Past' : "O'rta"}» darajaga tushirildi.`);
     const awake = v.myRole === 'mafia' ? Object.entries(v.knownRoles).filter(([, r]) => r === 'mafia').map(([i]) => Number(i)) : [];
     s.apply({ alive: v.players.map((p) => p.alive), speaking: snap.speech?.id ?? null, meSpeaking, night: v.phase === 'night', awake, selected: picking ? selected : null });
@@ -166,7 +166,7 @@ export default function App() {
       else if (e.code === 'KeyV' && playing) openVote();
       else if (e.code === 'KeyM') void toggleMic();
       else if (e.code === 'Enter' && picking) confirm();
-      else if (/^Digit[1-5]$/.test(e.code) && playing) select(Number(e.code.slice(5)));
+      else if (/^Digit[1-9]$/.test(e.code) && playing && Number(e.code.slice(5)) < v.players.length) select(Number(e.code.slice(5)));
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -208,7 +208,7 @@ export default function App() {
         <div className="logo">MAFIA<span>NIGHTFALL</span></div>
         <div className="chips">
           <div><small>Bosqich</small><b>{PHASE_NAME[v.phase]}{v.round > 0 && ` · ${v.round}-raund`}</b></div>
-          <div className="opt"><small>Xona</small><b>Mahalliy · botlar bilan</b></div>
+          <div className="opt"><small>Xona</small><b>Onlayn</b></div>
           <div><small>Tirik</small><b>{v.players.filter((p) => p.alive).length} / {v.players.length}</b></div>
         </div>
         <div className="tools">
@@ -295,7 +295,6 @@ export default function App() {
           {(v.phase === 'roles' || (v.phase === 'discussion')) && <button className="go" onClick={() => game.ready()}><Icon name="next" /><span>{v.phase === 'roles' ? 'TAYYORMAN' : 'OVOZGA O\'TISH'}</span></button>}
         </nav>
       )}
-      {playing && <div className="voice-note">Ovoz serveri ulanmagan — mikrofon faqat shu qurilmada ishlaydi{channel === 'mafia' ? ' · kanal: mafiya' : ''}</div>}
 
       {card && v.myRole && (
         <div className="modal" onClick={() => setCard(false)}>

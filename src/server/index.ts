@@ -10,10 +10,10 @@ import { rotate } from '../net/rotate';
 import { webhook, setupBot, SECRET } from './bot';
 
 const TOKEN = process.env.BOT_TOKEN ?? '';
-const BOTS = ['Viktor', 'Malika', 'Rustam', 'Nilufar', 'Don Karim', 'Aziz'];
+const BOTS = ['Viktor', 'Malika', 'Rustam', 'Nilufar', 'Don Karim', 'Aziz', 'Sevara', 'Bekzod', 'Kamola'];
 interface User { ws: WebSocket; id: string; name: string; g: 'm' | 'f'; room?: Room; said: number }
 interface Room { code: string; open: boolean; host: string; seats: (string | null)[]; names: string[]; game: LocalGame; looks: string[]; playing: boolean; ready: Set<number>; phase: string }
-const BOT_G = ['m', 'f', 'm', 'f', 'm', 'm'] as const;
+const BOT_G = ['m', 'f', 'm', 'f', 'm', 'm', 'f', 'm', 'f'] as const;
 const LOOKS = { m: ['victor', 'rustam', 'don', 'self'], f: ['malika', 'nilufar'] };
 const users = new Map<string, User>(), rooms = new Map<string, Room>();
 const send = (u: User | undefined, m: object) => u?.ws.readyState === 1 && u.ws.send(JSON.stringify(m));
@@ -31,7 +31,7 @@ function telegramId(init: string): string | null {
 
 function lobby(r: Room) {
   const all = members(r);
-  for (const { u } of all) send(u, { t: 'room', code: r.code, open: r.open, host: r.host === u.id, playing: r.playing,
+  for (const { u } of all) send(u, { t: 'room', code: r.code, open: r.open, size: r.seats.length, host: r.host === u.id, playing: r.playing,
     names: all.map((m) => m.u.name), peers: all.filter((m) => m.u.id > u.id).map((m) => m.u.id) });
 }
 /** Kim kimni eshitadi/o'qiydi: kunduzi hamma, tunda faqat mafiya. */
@@ -74,14 +74,14 @@ function newCode() {
 function handle(u: User, m: any) {
   const r = u.room;
   if (m.t === 'create' && !r) {
-    const room: Room = { code: newCode(), open: !!m.open, host: u.id, seats: Array(6).fill(null), names: [], looks: [], game: new LocalGame(randomInt(2 ** 31)), playing: false, ready: new Set(), phase: '' };
+    const room: Room = { code: newCode(), open: !!m.open, host: u.id, seats: Array(m.size === 10 ? 10 : 6).fill(null), names: [], looks: [], game: new LocalGame(randomInt(2 ** 31)), playing: false, ready: new Set(), phase: '' };
     room.game.subscribe(() => broadcast(room));
     rooms.set(room.code, room); enter(u, room);
   } else if (m.t === 'join' && !r) {
     const room = rooms.get(String(m.code).toUpperCase());
     if (room) enter(u, room); else send(u, { t: 'err', code: 'nf' });
   } else if (m.t === 'list') {
-    send(u, { t: 'rooms', rooms: [...rooms.values()].filter((x) => x.open && !x.playing && x.seats.includes(null)).map((x) => ({ code: x.code, host: users.get(x.host)?.name, count: members(x).length })) });
+    send(u, { t: 'rooms', rooms: [...rooms.values()].filter((x) => x.open && !x.playing && x.seats.includes(null)).map((x) => ({ code: x.code, host: users.get(x.host)?.name, count: members(x).length, size: x.seats.length })) });
   } else if (!r) return;
   else if (m.t === 'leave') leave(u);
   else if (m.t === 'start' && r.host === u.id && !r.playing) {
@@ -93,7 +93,7 @@ function handle(u: User, m: any) {
     });
     r.looks = gender.map((g) => LOOKS[g][used[g]++ % LOOKS[g].length]);
     r.game.humans = new Set(members(r).map((x) => x.seat));
-    r.playing = true; r.game.start(DEFAULT_SETTINGS);
+    r.playing = true; r.game.start({ ...DEFAULT_SETTINGS, mafiaCount: r.seats.length > 6 ? 2 : 1 });
   } else if (m.t === 'chat') {
     const text = `${u.name}: ${String(m.text).slice(0, 200)}`;
     if (Date.now() - u.said > 700) { u.said = Date.now(); audience(r, r.seats.indexOf(u.id)).forEach((x) => send(x, { t: 'chat', text })); }
@@ -101,7 +101,7 @@ function handle(u: User, m: any) {
     const to = users.get(m.to);
     if (to?.room === r) send(to, { t: 'rtc', from: u.id, data: m.data });
   } else if (m.t === 'act' && r.playing) {
-    const from = r.seats.indexOf(u.id), to = m.to === null ? null : (Number(m.to) + from) % 6;
+    const from = r.seats.indexOf(u.id), to = m.to === null ? null : (Number(m.to) + from) % r.seats.length;
     if (m.a === 'vote') r.game.play({ type: 'vote', from, to });
     else if ((m.a === 'night' || m.a === 'accuse') && to !== null) r.game.play({ type: m.a, from, to });
     else if (m.a === 'ready') {
