@@ -58,32 +58,30 @@ export function botNightTarget(v: PlayerView, rand: Rand): number | null {
   return null;
 }
 
-const ACCUSE = [
-  '{n}, sen juda jimsan. Bu menga yoqmayapti.',
-  "Menimcha {n} nimanidir yashiryapti.",
-  "{n}, ko'zlaringni olib qochyapsan. Tushuntirib ber.",
-  "Mening ovozim {n} tomonga og'yapti.",
-  "{n}ning gaplari bir-biriga to'g'ri kelmayapti.",
-];
-const NEUTRAL = [
-  'Shoshilmaylik. Avval hammani eshitaylik.',
-  "Tunda nima bo'lganini yaxshilab o'ylab ko'ringlar.",
-  "Kim kimni himoya qilayotganiga e'tibor bering.",
-  "Men tinch aholiman. Isbotim — xotirjamligim.",
-];
-const DEFEND = [
-  "Men emasman! {n}, vaqtni behuda ketkazyapsan.",
-  "{n}, menga tosh otish oson. Dalilingiz qani?",
-  "Agar meni chiqarsangiz, mafiya faqat xursand bo'ladi.",
+/** Tartib public/voice/{m,f}/<raqam>.mp3 yozuvlariga mos. */
+export const LINES = [
+  "Menga bu odam juda shubhali ko‘rinyapti.",
+  "Nega bunchalik jim o‘tiribsiz? Nimadir yashiryapsizmi?",
+  "Gaplaringiz bir-biriga to‘g‘ri kelmayapti.",
+  "Men shu odamni kuzatib turibman. O‘zini g‘alati tutyapti.",
+  "Ovoz berishda kimni tanlashimni bilib qoldim.",
+  "Shoshilmaylik, avval hammani eshitib olaylik.",
+  "Kechagi tun menga ko‘p narsani o‘ylatdi.",
+  "Kim nima degan bo‘lsa, eslab qolyapman.",
+  "Xato qilsak, mafiya yutadi. Yaxshilab o‘ylang.",
+  "Men mafiya emasman, bunga aminman.",
+  "Meni ayblash oson, lekin dalilingiz qani?",
+  "Menda jiddiy asos bor. Unga qarshi ovoz bering!",
 ];
 
-export function botSpeech(v: PlayerView, names: string[], rand: Rand): { text: string; accuse: number | null } {
-  const fill = (list: string[], n: number) => list[Math.floor(rand() * list.length)].replace('{n}', names[n]);
+export function botSpeech(v: PlayerView, _names: string[], rand: Rand): { text: string; clip: number; accuse: number | null } {
+  const say = (clip: number, accuse: number | null = null) => ({ text: LINES[clip], clip, accuse });
+  const pick = (from: number, count: number) => from + Math.floor(rand() * count);
   const last = [...v.events].reverse().find((e) => e.t === 'accuse' && e.round === v.round && e.to === v.me);
-  if (last && last.t === 'accuse' && rand() < 0.75) return { text: fill(DEFEND, last.from), accuse: null };
+  if (last && rand() < 0.75) return say(pick(9, 2));
   const found = v.checks.find((c) => c.isMafia && v.players[c.target].alive);
-  if (found && rand() < 0.6) return { text: `Menda jiddiy asos bor: ${names[found.target]}ga qarshi ovoz bering.`, accuse: found.target };
-  if (rand() < 0.3) return { text: fill(NEUTRAL, v.me), accuse: null };
-  const t = botTarget(v, rand);
-  return { text: fill(ACCUSE, t), accuse: t };
+  if (found && rand() < 0.6) return say(11, found.target);
+  if (rand() < 0.3) return say(pick(5, 4));
+  const t = botTarget(v, rand); // tartib muhim: tasodif ketma-ketligi saqlanadi
+  return say(pick(0, 5), t);
 }

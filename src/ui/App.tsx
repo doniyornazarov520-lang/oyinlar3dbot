@@ -242,7 +242,7 @@ export default function App() {
         </aside>
       )}
 
-      {snap.speech?.text && <div className="subtitle"><b>{NAMES[snap.speech.id]}:</b> {snap.speech.text}</div>}
+      {snap.speech?.text && <div className="subtitle"><b>{NAMES[snap.speech.id]}:</b> {snap.speech.text}{snap.speech.to != null && <i> ({NAMES[snap.speech.to]} haqida)</i>}</div>}
       {notice && <div className="notice" role="status">{notice}</div>}
 
       {v.phase === 'night' && lastCheck && lastCheck.round === v.round && (

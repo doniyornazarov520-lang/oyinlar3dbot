@@ -3,7 +3,7 @@ import { botNightTarget, botSpeech, botTarget } from './bots';
 import { DEFAULT_SETTINGS, createGame, nextRandom, reduce, viewFor } from './engine';
 import type { Action, GameState, PlayerView, Settings } from './types';
 
-export interface Speech { id: number; text: string }
+export interface Speech { id: number; text: string; clip?: number; to?: number | null }
 export interface Snapshot { looks?: string[]; view: PlayerView; speech: Speech | null; paused: boolean; settings: Settings }
 
 export interface GameTransport {
@@ -39,7 +39,7 @@ export class LocalGame implements GameTransport {
 
   names: string[] = NAMES;
   humans = new Set<number>([0]);
-  viewOf = (seat: number) => ({ view: viewFor(this.state, seat), speech: this.speech && { id: this.speech.id, text: this.speech.text }, paused: false, settings: this.settings });
+  viewOf = (seat: number) => ({ view: viewFor(this.state, seat), speech: this.speech && { ...this.speech }, paused: false, settings: this.settings });
   play(a: Action) { this.act(a); }
   setHuman(seat: number, on: boolean) {
     if (on) this.humans.add(seat); else this.humans.delete(seat);
@@ -49,7 +49,7 @@ export class LocalGame implements GameTransport {
 
   private rand = () => { const [r, s] = nextRandom(this.seed); this.seed = s; return r; };
   private make(): Snapshot {
-    return { view: viewFor(this.state, 0), speech: this.speech && { id: this.speech.id, text: this.speech.text }, paused: this.paused, settings: this.settings };
+    return { view: viewFor(this.state, 0), speech: this.speech && { ...this.speech }, paused: this.paused, settings: this.settings };
   }
   private emit() { this.last = this.make(); this.listeners.forEach((f) => f(this.last)); }
   snapshot = () => this.last;
@@ -76,7 +76,7 @@ export class LocalGame implements GameTransport {
         const id = bots[i++ % bots.length];
         this.at(t, () => {
           const line = botSpeech(viewFor(this.state, id), names, this.rand);
-          this.speech = { id, text: line.text, until: this.clock + 3 + line.text.length * 0.045 };
+          this.speech = { id, text: line.text, clip: line.clip, to: line.accuse, until: this.clock + 5.5 };
           if (line.accuse !== null) this.dispatch({ type: 'accuse', from: id, to: line.accuse });
         });
         t += 7 + this.rand() * 5;

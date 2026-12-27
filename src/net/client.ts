@@ -15,11 +15,31 @@ export class NetGame implements GameTransport {
   private last: Snapshot = this.idle;
   private subs = new Set<(s: Snapshot) => void>();
   onNet = () => {};
+  private player = new Audio();
+  private said = '';
+  /** Bot gapini jinsiga mos yozuvdan o'ynaydi; har bir bot ohangi biroz boshqacha. */
+  private speak(s: Snapshot) {
+    const sp = s.speech;
+    const key = sp?.clip === undefined ? '' : `${sp.id}:${sp.clip}`;
+    if (key === this.said) return;
+    this.said = key;
+    if (!sp || !key) return this.player.pause();
+    const g = ['malika', 'nilufar'].includes(s.looks?.[sp.id] ?? '') ? 'f' : 'm';
+    const hash = [...s.view.players[sp.id].name].reduce((h, c) => h + c.charCodeAt(0), 0);
+    this.player.src = `${import.meta.env.BASE_URL}voice/${g}/${sp.clip}.mp3`;
+    this.player.defaultPlaybackRate = this.player.playbackRate = [0.92, 0.96, 1, 1.05, 1.1][hash % 5];
+    this.player.preservesPitch = false;
+    void this.player.play().catch(() => {});
+  }
   private peers = new Map<string, RTCPeerConnection>();
   private stream: MediaStream | null = null;
   private hear: string[] = [];
 
-  constructor() { this.connect(); }
+  constructor() {
+    this.connect();
+    // Telefonlar ovozni faqat birinchi teginishdan keyin ruxsat beradi.
+    addEventListener('pointerdown', () => { this.player.src = `${import.meta.env.BASE_URL}voice/m/0.mp3`; this.player.muted = true; void this.player.play().then(() => { this.player.pause(); this.player.muted = false; }).catch(() => { this.player.muted = false; }); }, { once: true });
+  }
   private connect() {
     this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws.onopen = () => { this.net.connected = true; this.send({ t: 'hello', init: tg()?.initData ?? '', name: this.name, g: this.gender }); this.onNet(); };
@@ -27,7 +47,7 @@ export class NetGame implements GameTransport {
     this.ws.onmessage = (e) => this.receive(JSON.parse(e.data));
   }
   send(m: object) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
-  private push(s: Snapshot) { this.last = s; this.subs.forEach((f) => f(s)); }
+  private push(s: Snapshot) { this.speak(s); this.last = s; this.subs.forEach((f) => f(s)); }
   private clear() {
     this.net.room = null; this.net.chat = []; this.peers.forEach((p) => p.close()); this.peers.clear();
     this.push(this.idle); this.onNet();
