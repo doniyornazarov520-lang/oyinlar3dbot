@@ -2,7 +2,7 @@ import { LocalGame, NAMES, type GameTransport, type Snapshot } from '../game/loc
 import type { Settings } from '../game/types';
 
 export interface RoomInfo { code: string; open: boolean; size: number; host: boolean; names: string[] }
-export interface Net { connected: boolean; room: RoomInfo | null; rooms: { code: string; host: string; count: number; size: number }[]; chat: string[]; error: string }
+export interface Net { connected: boolean; room: RoomInfo | null; rooms: { code: string; host: string; count: number; size: number; lang: string }[]; chat: string[]; error: string }
 const q = new URLSearchParams(location.search);
 const tg = () => (window as any).Telegram?.WebApp;
 
@@ -34,6 +34,7 @@ export class NetGame implements GameTransport {
   private peers = new Map<string, RTCPeerConnection>();
   private stream: MediaStream | null = null;
   private hear: string[] = [];
+  private talk = true;
 
   constructor() {
     this.connect();
@@ -42,7 +43,7 @@ export class NetGame implements GameTransport {
   }
   private connect() {
     this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    this.ws.onopen = () => { this.net.connected = true; this.send({ t: 'hello', init: tg()?.initData ?? '', name: this.name, g: this.gender }); this.onNet(); };
+    this.ws.onopen = () => { this.net.connected = true; this.send({ t: 'hello', init: tg()?.initData ?? '', name: this.name, g: this.gender, l: q.get('l') }); this.onNet(); };
     this.ws.onclose = () => { this.net.connected = false; this.clear(); setTimeout(() => this.connect(), 2000); };
     this.ws.onmessage = (e) => this.receive(JSON.parse(e.data));
   }
@@ -57,10 +58,11 @@ export class NetGame implements GameTransport {
       NAMES.splice(0, NAMES.length, ...m.snap.view.players.map((p: any) => p.name));
       this.hear = m.hear; this.route(); this.push(m.snap);
     } else if (m.t === 'room') {
-      this.net.room = m; this.net.error = '';
+      this.net.room = m; this.net.error = ''; this.talk = m.talk; this.route();
       if (!m.playing) this.push(this.idle);
       m.peers.forEach((id: string) => this.peer(id));
-    } else if (m.t === 'rooms') this.net.rooms = m.rooms;
+    } else if (m.t === 'kick') { this.clear(); this.net.error = 'ban'; }
+    else if (m.t === 'rooms') this.net.rooms = m.rooms;
     else if (m.t === 'chat') this.net.chat = [...this.net.chat, m.text].slice(-30);
     else if (m.t === 'err') this.net.error = m.code;
     else if (m.t === 'rtc') void this.signal(m.from, m.data);
@@ -93,7 +95,7 @@ export class NetGame implements GameTransport {
   }
   /** Ovoz faqat eshitishga haqli o'yinchilarga yuboriladi (tunda — mafiyaga). */
   private route() {
-    const track = this.stream?.getAudioTracks()[0] ?? null;
+    const track = this.talk ? this.stream?.getAudioTracks()[0] ?? null : null;
     this.peers.forEach((p, id) => p.getTransceivers().forEach((t) => void t.sender.replaceTrack(this.hear.includes(id) || !this.last.view.myRole ? track : null)));
   }
   voice(stream: MediaStream | null) { this.stream = stream; this.route(); }
