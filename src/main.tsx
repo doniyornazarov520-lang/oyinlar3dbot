@@ -1,0 +1,7 @@
+import { createRoot } from 'react-dom/client';
+import { initPlatform } from './platform/platform';
+import App from './ui/App';
+import './ui/styles.css';
+
+initPlatform();
+createRoot(document.getElementById('root')!).render(<App />);
