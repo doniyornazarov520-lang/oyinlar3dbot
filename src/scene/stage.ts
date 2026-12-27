@@ -54,6 +54,25 @@ export class Stage {
   private state: StageState = { alive: [true, true, true, true, true, true], speaking: null, meSpeaking: false, night: false, awake: [], selected: null };
   private cleanup: (() => void)[] = [];
   quality: Quality = 'high';
+  // Telefon rejimi: ko'rinish saqlanadi, lekin har kadrdagi hisob ancha kamayadi.
+  private mobile = matchMedia('(pointer: coarse)').matches;
+  private scale = 1.25;
+  private lastDraw = 0; private shadowAt = 0; private sum = 0; private count = 0;
+
+  /** Har bir nuqtaviy chiroq har bir pikselda hisoblanadi — telefonda faqat stol va kamin qoladi,
+   *  qolganlarining o'rniga arzon yorug' halqa qo'yiladi. */
+  private lighten() {
+    if (!this.mobile) return;
+    const off: THREE.PointLight[] = [];
+    this.room.group.traverse((o) => { if (o instanceof THREE.PointLight && o.distance !== 5) off.push(o); });
+    const map = this.room.flames[0].sprite.material.map;
+    for (const l of off) {
+      l.visible = false;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: l.color, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.position.copy(l.position).multiplyScalar(0.98); halo.scale.setScalar(l.distance < 4 ? 0.7 : 1.5);
+      this.room.group.add(halo);
+    }
+  }
   onPick: (seat: number) => void = () => {};
   onFrame: (heads: { x: number; y: number; visible: boolean }[], dt: number) => void = () => {};
   onQuality: (q: Quality) => void = () => {};
@@ -76,6 +95,7 @@ export class Stage {
     EYE.z = SEAT_RADIUS - 0.12;
     this.room = buildRoom();
     this.scene.add(this.room.group);
+    this.lighten();
     this.looks = [...looks];
     this.seatAll();
     this.setQuality(this.quality);
@@ -119,6 +139,7 @@ export class Stage {
 
     this.room = buildRoom();
     this.scene.add(this.room.group);
+    this.lighten();
 
     this.ambient = new THREE.HemisphereLight(0xffe2c0, 0x1c1016, 0.55);
     this.key = new THREE.SpotLight(0xffc98a, 24, 8, 1.12, 0.65, 1.6);
@@ -154,15 +175,16 @@ export class Stage {
   setQuality(q: Quality) {
     this.quality = q;
     const r = this.renderer;
-    r.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+    r.setPixelRatio(Math.min(devicePixelRatio, this.mobile ? this.scale : q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+    r.shadowMap.autoUpdate = !this.mobile; r.shadowMap.needsUpdate = true;
     r.shadowMap.enabled = q !== 'low';
     this.key.castShadow = q !== 'low';
-    const size = q === 'high' ? 2048 : 1024;
+    const size = this.mobile ? 512 : q === 'high' ? 2048 : 1024;
     this.key.shadow.mapSize.set(size, size);
     this.key.shadow.map?.dispose(); this.key.shadow.map = null;
     this.scene.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).needsUpdate = true; });
-    this.room.dust.visible = q !== 'low';
-    this.room.cone.visible = q !== 'low';
+    this.room.dust.visible = q !== 'low' && !this.mobile;
+    this.room.cone.visible = q !== 'low' && !this.mobile;
     this.composer?.dispose(); this.composer = null;
     if (q === 'high') {
       const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -230,6 +252,10 @@ export class Stage {
   apply(s: StageState) { this.state = s; }
 
   private frame(ms: number) {
+    // Telefonda 30 kadr/s: qizib ketmaydi va harakat bir tekis bo'ladi.
+    if (this.mobile && ms - this.lastDraw < 31) return;
+    this.lastDraw = ms;
+    if (this.mobile && ms > this.shadowAt) { this.shadowAt = ms + 500; this.renderer.shadowMap.needsUpdate = true; }
     this.clock.update(ms);
     const raw = this.clock.getDelta(), dt = Math.min(raw, 0.05), t = this.clock.getElapsed();
     const s = this.state;
@@ -251,7 +277,7 @@ export class Stage {
     this.fill.intensity = 2.6 * (SEATS > 6 ? 2 : 1) * (1 - 0.87 * n);
     this.fill.distance = SEATS > 6 ? 6 : 4.2;
     this.fill.color.setHex(0xffd2a8).lerp(new THREE.Color(0x7088dd), n);
-    this.ambient.intensity = 0.55 - 0.2 * n;
+    this.ambient.intensity = (this.mobile ? 0.8 : 0.55) - 0.2 * n;
     this.ambient.color.setHex(0xffe2c0).lerp(new THREE.Color(0x6a86d8), n);
     this.scene.environmentIntensity = 0.2 - 0.13 * n;
 
@@ -278,7 +304,7 @@ export class Stage {
       this.characters[s.selected].headPosition(this.marker.position).y += 0.27 + Math.sin(t * 4) * 0.012;
     } else this.marker.visible = false;
 
-    if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
+    if (this.composer && !this.mobile) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
 
     this.camera.updateMatrixWorld();
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -288,7 +314,17 @@ export class Stage {
     }), raw);
 
     // Kadrlar tezligi past bo'lsa sifatni avtomatik tushiramiz.
-    if (this.autoDowngrade && this.quality !== 'low' && !document.hidden) {
+    // Telefonda avval aniqlik moslashadi: sekin bo'lsa pasayadi, yengil bo'lsa ko'tariladi.
+    if (this.mobile && !document.hidden && raw < 0.5) {
+      this.sum += raw;
+      if (++this.count >= 45) {
+        const avg = this.sum / this.count;
+        this.sum = 0; this.count = 0;
+        const next = avg > 0.042 ? Math.max(0.7, this.scale - 0.15) : avg < 0.035 ? Math.min(1.5, this.scale + 0.05) : this.scale;
+        if (next !== this.scale) { this.scale = next; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next)); this.resize(); }
+      }
+    }
+    if (!this.mobile && this.autoDowngrade && this.quality !== 'low' && !document.hidden) {
       this.frames++; if (this.frames > 120 && raw > 1 / 26) this.slow++;
       if (this.slow > 90) { this.slow = 0; this.frames = 0; this.setQuality(this.quality === 'high' ? 'medium' : 'low'); this.onQuality(this.quality); }
     }
