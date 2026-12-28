@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Character } from '../scene/character';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-const MODELS = ['soldier', 'sniper', 'nurse', 'builder', 'fireman', 'student', 'medic', 'nomad'];
+type G = 'm' | 'f';
+const CIVIL = { m: ['nomad', 'm1', 'm2', 'm3'], f: ['student', 'f1', 'f2', 'f3'] };
+const UNIFORM: Record<string, Partial<Record<G, string>>> = {
+  Jarroh: { m: 'medic', f: 'nurse' }, Veterinar: { m: 'medic', f: 'nurse' }, 'Harbiy muhandis': { m: 'soldier', f: 'sniper' },
+  Elektrik: { m: 'builder' }, Santexnik: { m: 'builder' },
+};
+const START: G[] = ['m', 'f', 'm', 'f', 'm', 'f', 'm', 'f'];
 // Uzun po'lat stol: o'zimiz yaqin uchda, 3 tadan yon tomonlarda, 1 kishi ro'parada.
 const SEATS: [number, number, number][] = [[0, 1.75, Math.PI], [-1, 0.95, Math.PI / 2], [-1, -0.05, Math.PI / 2], [-1, -1.05, Math.PI / 2], [0, -1.95, 0], [1, -1.05, -Math.PI / 2], [1, -0.05, -Math.PI / 2], [1, 0.95, -Math.PI / 2]];
 
@@ -117,12 +124,29 @@ export function makeScene(canvas: HTMLCanvasElement) {
   const people: (Character | undefined)[] = [];
   let me = 0;
   const loader = new GLTFLoader();
-  MODELS.forEach((id, i) => loader.load(`/models/bunker-${id}.glb`, (g) => {
-    const p = new Character(g, i); people[i] = p; scene.add(p.root);
+  const cache = new Map<string, Promise<any>>(), wearing: string[] = [];
+  const load = (id: string) => cache.get(id) ?? cache.set(id, loader.loadAsync(`/models/bunker-${id}.glb`)).get(id)!;
+  async function wear(i: number, id: string) {
+    if (wearing[i] === id) return;
+    wearing[i] = id;
+    const g = await load(id);
+    if (wearing[i] !== id) return;
+    const model = clone(g.scene);
+    model.traverse((o) => { if (o instanceof THREE.Mesh) o.material = (o.material as THREE.Material).clone(); });
+    const p = new Character({ scene: model } as typeof g, i);
+    if (people[i]) scene.remove(people[i]!.root);
+    people[i] = p; scene.add(p.root);
     const [x, z, a] = SEATS[i];
     p.root.position.set(x * 1.05, 0, z); p.root.rotation.y = a;
-    seat(me);
-  }));
+    seat(me); setAlive(living);
+  }
+  function dress(list: { g: G; job: string | null }[]) {
+    const count = { m: 0, f: 0 };
+    list.forEach((x, i) => { const civil = CIVIL[x.g][count[x.g]++ % 4]; void wear(i, (x.job && UNIFORM[x.job]?.[x.g]) || civil); });
+  }
+  let living: boolean[] = [];
+  const setAlive = (list: boolean[]) => { living = list; list.forEach((a, i) => people[i]?.setAlive(a)); };
+  dress(START.map((g) => ({ g, job: null })));
   // Kamera o'z o'rnimizda turadi; o'z boshimiz ko'rinmaydi.
   function seat(i: number) {
     me = i;
@@ -187,5 +211,5 @@ export function makeScene(canvas: HTMLCanvasElement) {
     renderer.render(scene, camera);
     drawTags();
   });
-  return { seat, names: (list: string[], on: Set<string>) => { names = list; talking = on; }, alive: (list: boolean[]) => list.forEach((a, i) => people[i]?.setAlive(a)) };
+  return { seat, names: (list: string[], on: Set<string>) => { names = list; talking = on; }, dress, alive: setAlive };
 }

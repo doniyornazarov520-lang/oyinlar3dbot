@@ -1,3 +1,4 @@
+import { botCard, botVote, setDeck } from './bots';
 export const SIZE = 8;
 export const CATS = ['Kasb', 'Yosh va jins', 'Salomatlik', 'Hobbi', 'Yuk', 'Qo‘rquv', 'Sir'] as const;
 export const DECK = [
@@ -9,20 +10,22 @@ export const DECK = [
   ['Qorong‘ilik', 'Yopiq joy', 'Hasharotlar', 'Qon', 'Yolg‘izlik', 'Suv', 'Olov', 'Yo‘q'],
   ['Bunker chizmasini biladi', 'Sobiq mahbus', 'Uchta tilda gapiradi', 'Yashirin konserva bor', 'Diplomi soxta', 'Tug‘ruq qabul qila oladi', 'Uyqusida yuradi', 'Generator tuzata oladi'],
 ];
+setDeck(DECK);
 export const DISASTERS = [
   'Yadro urushi: tashqarida radiatsiya. 2 yil yer ostida yashaysiz.',
   'Noma’lum virus: havo zaharli. 14 oy chiqib bo‘lmaydi.',
   'Yangi muzlik davri: tashqarida −60°. 3 yil kutish kerak.',
   'Asteroid zarbasi: quyosh ko‘rinmaydi. 18 oy qorong‘ilik.',
 ];
-export interface Player { name: string; bot: boolean; alive: boolean; cards: string[]; open: boolean[] }
+export interface Player { name: string; bot: boolean; g: 'm' | 'f'; alive: boolean; cards: string[]; open: boolean[] }
 export interface Game { players: Player[]; disaster: string; places: number; round: number; phase: 'reveal' | 'talk' | 'vote' | 'end'; left: number; done: Set<number>; votes: Map<number, number>; note: string }
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
-export function newGame(names: { name: string; bot: boolean }[]): Game {
+export function newGame(names: { name: string; bot: boolean; g: 'm' | 'f' }[]): Game {
   const decks = DECK.map((d) => [...d].sort(() => Math.random() - 0.5));
   return { disaster: DISASTERS[rnd(DISASTERS.length)], places: Math.floor(names.length / 2), round: 1, phase: 'reveal', left: 40, done: new Set(), votes: new Map(), note: '',
-    players: names.map((n, i) => ({ ...n, alive: true, cards: decks.map((d) => d[i % d.length]), open: CATS.map(() => false) })) };
+    players: names.map((n, i) => ({ ...n, alive: true, // yosh kartasidagi jins o'yinchining jinsiga mos
+    cards: decks.map((d, k) => { if (k !== 1) return d[i % d.length]; const own = DECK[1].filter((c) => c.endsWith(n.g === 'f' ? 'ayol' : 'erkak')); return own[rnd(own.length)]; }), open: CATS.map(() => false) })) };
 }
 /** Birinchi raundda faqat kasb ochiladi. */
 export function reveal(g: Game, i: number, card: number) {
@@ -38,7 +41,7 @@ function next(g: Game) {
   g.done = new Set();
   if (g.phase === 'reveal') {
     // ulgurmaganlar uchun karta o'zi ochiladi
-    for (const i of alive) { const p = g.players[i], c = p.open.indexOf(false); if (c >= 0 && p.open.filter(Boolean).length < g.round) p.open[c] = true; }
+    for (const i of alive) { const p = g.players[i], c = p.open.indexOf(false); if (c >= 0 && p.open.filter(Boolean).length < g.round) p.open[p.bot ? botCard(g, i) : c] = true; }
     g.phase = 'talk'; g.left = 90;
   } else if (g.phase === 'talk') { g.phase = 'vote'; g.left = 30; g.votes = new Map(); }
   else {
@@ -57,8 +60,8 @@ export function tick(g: Game) {
   if (g.phase === 'end') return;
   g.players.forEach((p, i) => {
     if (!p.bot || !p.alive || g.done.has(i) || Math.random() > 0.15) return;
-    if (g.phase === 'reveal') reveal(g, i, g.round === 1 ? 0 : p.open.indexOf(false));
-    if (g.phase === 'vote') { const t = g.players.map((x, j) => (x.alive && j !== i ? j : -1)).filter((j) => j >= 0); vote(g, i, t[rnd(t.length)]); }
+    if (g.phase === 'reveal') reveal(g, i, botCard(g, i));
+    if (g.phase === 'vote') vote(g, i, botVote(g, i));
   });
   const humansDone = g.players.every((p, i) => !p.alive || p.bot || g.done.has(i));
   const allDone = g.players.every((p, i) => !p.alive || g.done.has(i));
@@ -66,4 +69,4 @@ export function tick(g: Game) {
 }
 /** Har kim faqat o'z kartalarini va boshqalarning ochilganlarini oladi. */
 export const view = (g: Game, me: number) => ({ me, disaster: g.disaster, places: g.places, round: g.round, phase: g.phase, left: g.left, note: g.note, done: g.done.has(me), vote: g.votes.get(me) ?? null,
-  players: g.players.map((p, i) => ({ name: p.name, alive: p.alive, mine: i === me ? p.open : undefined, cards: p.cards.map((c, k) => (i === me || p.open[k] || g.phase === 'end' ? c : null)) })) });
+  players: g.players.map((p, i) => ({ name: p.name, g: p.g, alive: p.alive, mine: i === me ? p.open : undefined, cards: p.cards.map((c, k) => (i === me || p.open[k] || g.phase === 'end' ? c : null)) })) });

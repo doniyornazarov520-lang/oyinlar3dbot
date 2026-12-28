@@ -29,7 +29,7 @@ function say(name: string, line: number) {
   if (seat < 0) return;
   clearTimeout(hush); talking.clear(); talking.add(name); names();
   sub.textContent = `${name}: ${(LINES[lang] ?? LINES.uz)[line]}`; sub.hidden = false;
-  player.src = `/voice/bunker/${LINES[lang] ? lang : 'uz'}/${[1, 2, 5].includes(seat) ? 'f' : 'm'}/${line}.mp3`;
+  player.src = `/voice/bunker/${LINES[lang] ? lang : 'uz'}/${state.g.players[seat].g}/${line}.mp3`;
   void player.play().catch(() => {});
   hush = window.setTimeout(() => { talking.delete(name); sub.hidden = true; names(); }, 4200);
 }
@@ -75,6 +75,8 @@ function render() {
     return;
   }
   if (seated !== g.me) { seated = g.me; scene.seat(g.me); }
+  // Kasbi ochilgan odam shu kasb kiyimini kiyadi
+  scene.dress(g.players.map((p: any) => ({ g: p.g, job: p.cards[0] && (p.mine ? p.mine[0] : true) ? p.cards[0] : null })));
   scene.alive(g.players.map((p: any) => p.alive));
   const me = g.players[g.me];
   const title: any = { reveal: g.round === 1 ? 'Kasbingizni oching' : 'Bitta karta oching', talk: 'Bahs: kim bunkerga kerak?', vote: 'Kim tashqarida qoladi?', end: 'Bunker eshigi yopildi' };

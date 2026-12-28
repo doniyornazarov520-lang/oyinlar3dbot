@@ -3,9 +3,10 @@ import type { WebSocket } from 'ws';
 import { db, banned, complete } from '../server/db';
 import { isBad, ban } from '../server/mod';
 import { tellAdmins } from '../server/bot';
+import { botLine } from './bots';
 import { SIZE, newGame, reveal, vote, tick, view, type Game } from './game';
 
-interface User { ws: WebSocket; id: string; name: string; talk: boolean; pid: string; room?: Room; said: number }
+interface User { ws: WebSocket; id: string; name: string; talk: boolean; pid: string; g: 'm' | 'f'; room?: Room; said: number }
 interface Room { code: string; open: boolean; users: User[]; game?: Game }
 const rooms = new Map<string, Room>();
 const send = (u: User, m: object) => u.ws.readyState === 1 && u.ws.send(JSON.stringify(m));
@@ -46,7 +47,7 @@ function handle(u: User, m: any) {
   if (m.t === 'leave') { leave(u); return send(u, { t: 'left' }); }
   if (m.t === 'start' && r.users[0] === u && !r.game) {
     const taken = r.users.map((x) => x.name);
-    r.game = newGame([...taken.map((name) => ({ name, bot: false })), ...BOTS.filter((b) => !taken.includes(b)).map((name) => ({ name, bot: true }))].slice(0, SIZE));
+    r.game = newGame([...r.users.map((x) => ({ name: x.name, bot: false, g: x.g })), ...BOTS.filter((b) => !taken.includes(b)).map((name) => ({ name, bot: true, g: (['Malika', 'Nilufar', 'Sevara'].includes(name) ? 'f' : 'm') as 'm' | 'f' }))].slice(0, SIZE));
   }
   if (m.t === 'chat') {
     const text = String(m.text).slice(0, 200);
@@ -76,7 +77,7 @@ export function connect(ws: WebSocket, identify: (init: string) => string | null
       if (!id) return ws.close();
       const p = db[id];
       if (process.env.BUNKER_BOT_TOKEN && !complete(p)) return ws.send(JSON.stringify({ t: 'err', text: 'Avval botda /start bosib ro‘yxatdan o‘ting.' }));
-      u = { ws, id, name: p?.name ?? 'Mehmon' + randomInt(99), talk: p ? !!p.rules : true, pid: String(randomInt(1e12)), said: 0 };
+      u = { ws, id, name: p?.name ?? 'Mehmon' + randomInt(99), talk: p ? !!p.rules : true, pid: String(randomInt(1e12)), g: p?.g ?? 'm', said: 0 };
     } catch (e) { console.error(e); }
   });
   ws.on('close', () => u && leave(u));
@@ -89,9 +90,9 @@ setInterval(() => {
     if (!g || g.phase === 'end') return;
     tick(g); push(r);
     // Bahs paytida botlar navbat bilan gapiradi.
-    const bots = g.players.filter((p) => p.bot && p.alive);
+    const bots = g.players.map((p, i) => (p.bot && p.alive ? i : -1)).filter((i) => i >= 0);
     if (g.phase === 'talk' && clock % 5 === 0 && bots.length) {
-      const name = bots[randomInt(bots.length)].name, line = randomInt(10);
+      const i = bots[randomInt(bots.length)], name = g.players[i].name, line = botLine(g, i);
       r.users.forEach((u) => send(u, { t: 'say', name, line }));
     }
   });
