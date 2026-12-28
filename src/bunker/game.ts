@@ -1,6 +1,6 @@
 export const SIZE = 8;
 export const CATS = ['Kasb', 'Yosh va jins', 'Salomatlik', 'Hobbi', 'Yuk', 'Qo‘rquv', 'Sir'] as const;
-const DECK = [
+export const DECK = [
   ['Jarroh', 'Agronom', 'Elektrik', 'Oshpaz', 'Blogger', 'Harbiy muhandis', 'Psixolog', 'Santexnik', 'Kimyogar', 'Aktyor', 'Veterinar', 'Haydovchi'],
   ['19, ayol', '23, erkak', '31, ayol', '38, erkak', '45, ayol', '52, erkak', '67, erkak', '27, ayol'],
   ['Mutlaqo sog‘lom', 'Qandli diabet', 'Uyqusizlik', 'Astma', 'Ko‘rish zaif', 'Kuchli immunitet', 'Changga allergiya', 'Oyog‘i jarohatlangan'],

@@ -40,7 +40,15 @@ export function makeScene(canvas: HTMLCanvasElement) {
   // javonlar, konservalar, bochkalar, yashiklar
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
     add(box(0.45, 0.05, 2.2), steel, s * 2.85, 0.6 + k * 0.6, -1.6);
-    for (let i = 0; i < 8; i++) add(cyl(0.08, 0.2, 10), i % 3 ? olive : rust, s * 2.85, 0.73 + k * 0.6, -2.5 + i * 0.25);
+    add(box(0.04, 0.62, 0.04), steel, s * 2.65, 0.32 + k * 0.6, -0.52); add(box(0.04, 0.62, 0.04), steel, s * 2.65, 0.32 + k * 0.6, -2.68);
+    for (let z = -2.55, i = 0; z < -0.65; i++) {
+      const kind = (i * 7 + k * 3 + (s > 0 ? 2 : 0)) % 5, y = 0.625 + k * 0.6, x = s * (2.82 + (i % 3) * 0.04);
+      if (kind === 0) { add(box(0.3, 0.2, 0.34), olive, x, y + 0.1, z + 0.17); add(box(0.31, 0.03, 0.35), steel, x, y + 0.2, z + 0.17); z += 0.42; }
+      else if (kind === 1) { add(cyl(0.07, 0.3), mat(0x6d8a8f, 0.2, 0.25), x, y + 0.15, z + 0.08); add(cyl(0.03, 0.06), rust, x, y + 0.33, z + 0.08); z += 0.2; }
+      else if (kind === 2) { for (const h of [0.06, 0.18]) add(cyl(0.065, 0.11), steel, x, y + h, z + 0.07); z += 0.17; }
+      else if (kind === 3) { add(box(0.26, 0.26, 0.12), mat(0x8f2a1e), x, y + 0.13, z + 0.07); add(box(0.135, 0.03, 0.01), concrete, x - s * 0.135, y + 0.13, z + 0.07).rotation.y = Math.PI / 2; z += 0.19; }
+      else { add(new THREE.SphereGeometry(0.11, 12, 10), olive, x, y + 0.12, z + 0.12); add(cyl(0.05, 0.09), mat(0x222222), x - s * 0.1, y + 0.08, z + 0.12, 0, Math.PI / 2); z += 0.3; }
+    }
   }
   for (const [x, z] of [[-2.6, -3.4], [-2, -3.5], [2.6, 0.8]]) add(cyl(0.3, 0.9), rust, x, 0.45, z);
   for (const [x, y, z] of [[2.3, 0.25, -3.3], [2.4, 0.73, -3.35], [1.7, 0.25, -3.5], [-2.7, 0.25, 0.9]]) add(box(0.6, 0.48, 0.55), olive, x, y, z);
@@ -49,6 +57,55 @@ export function makeScene(canvas: HTMLCanvasElement) {
   for (const x of [-0.6, 0.6]) for (const z of [-1.55, 1.35]) add(box(0.08, 0.75, 0.08), steel, x, 0.37, z);
   for (const [x, z, a] of SEATS) { const sx = x * 1.05, back = 0.26; add(box(0.46, 0.06, 0.46), olive, sx, 0.47, z); add(box(0.46, 0.5, 0.05), olive, sx - Math.sin(a) * back, 0.78, z - Math.cos(a) * back).rotation.y = a; }
   add(box(0.5, 0.02, 0.36), mat(0xd8d0a8), 0.05, 0.81, -0.2);
+
+  // Realistik bunker: metall panellar, perchinlar, quvurlar, ventillar, radiatsiya belgilari
+  const label = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; draw(cv.getContext('2d')!);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, transparent: true }));
+  };
+  const put = (o: THREE.Object3D, x: number, y: number, z: number, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); };
+  const trefoil = (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#d9a514'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#111';
+    for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3 - Math.PI / 2; g.beginPath(); g.arc(128, 128, 100, a - 0.52, a + 0.52); g.arc(128, 128, 34, a + 0.52, a - 0.52, true); g.fill(); }
+    g.beginPath(); g.arc(128, 128, 22, 0, 7); g.fill();
+  };
+  const text = (s: string, color: string) => (g: CanvasRenderingContext2D) => { g.fillStyle = color; g.font = 'bold 48px monospace'; g.textAlign = 'center'; s.split('|').forEach((l, i) => g.fillText(l, 128, 100 + i * 60)); };
+  put(label(0.55, 0.55, trefoil), -1.95, 1.75, -3.89); put(label(0.55, 0.55, trefoil), 3.09, 1.9, 0.2, -Math.PI / 2);
+  put(label(1, 1, text('SECTOR 7|DNAZAROV', '#c9c2a0')), 1.95, 1.9, -3.89);
+  const rivet = new THREE.SphereGeometry(0.022, 6, 4);
+  const rivets: [number, number, number][] = [];
+  for (const s of [-1, 1]) for (let z = -3.6; z <= 2.4; z += 1.2) {
+    add(box(0.09, 3, 0.14), rust, s * 3.08, 1.5, z);
+    add(box(0.05, 0.1, 1.2), steel, s * 3.08, 1.15, z + 0.6);
+    for (let y = 0.2; y < 3; y += 0.28) rivets.push([s * 3.02, y, z]);
+    add(box(6.4, 0.16, 0.12), steel, 0, 2.9, z);
+  }
+  const inst = new THREE.InstancedMesh(rivet, steel, rivets.length);
+  rivets.forEach((p, i) => inst.setMatrixAt(i, new THREE.Matrix4().setPosition(...p)));
+  scene.add(inst);
+  const pipe = (r: number, m: THREE.Material, ...pts: [number, number, number][]) => {
+    const path = new THREE.CurvePath<THREE.Vector3>(), v = pts.map((p) => new THREE.Vector3(...p));
+    for (let i = 1; i < v.length; i++) path.add(new THREE.LineCurve3(v[i - 1], v[i]));
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(path, 60, r, 10), m));
+    v.slice(1, -1).forEach((p) => add(new THREE.SphereGeometry(r * 1.35, 12, 8), steel, p.x, p.y, p.z));
+  };
+  pipe(0.07, rust, [-3, 0.1, -3.8], [-3, 2.55, -3.8], [-1.5, 2.55, -3.8], [-1.5, 2.95, -3.8]);
+  pipe(0.11, steel, [3, 2.6, 3], [3, 2.6, -3.75], [1.4, 2.6, -3.75], [1.4, 0.1, -3.75]);
+  pipe(0.035, olive, [-3.05, 1.05, 2.5], [-3.05, 1.05, -3.7], [-1.4, 1.05, -3.85], [-1.4, 0.1, -3.85]);
+  for (const x of [-0.9, 0.85]) pipe(0.015, mat(0x151515), [x, 3, -3.5], [x * 0.8, 2.5, -1.5], [x, 2.95, 1.5]);
+  // ventil va manometrlar
+  for (const [x, y] of [[1.4, 1.1], [-1.5, 2.55]]) add(new THREE.TorusGeometry(0.16, 0.025, 8, 24), mat(0xa3261b, 0.5, 0.5), x, y, -3.6);
+  for (const x of [2.5, 2.8]) { add(cyl(0.13, 0.07, 24), steel, x, 1.35, -3.86, Math.PI / 2); put(label(0.2, 0.2, (g) => { g.fillStyle = '#ddd8c4'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.strokeStyle = '#a11'; g.lineWidth = 12; g.beginPath(); g.moveTo(128, 128); g.lineTo(200, 70); g.stroke(); }), x, 1.35, -3.81); }
+  // yadro chiqindisi bochkalari va sizib chiqqan suyuqlik
+  const glow = new THREE.MeshStandardMaterial({ color: 0x67ff3a, emissive: 0x3fd61c, emissiveIntensity: 1.4, transparent: true, opacity: 0.8 });
+  for (const [x, z] of [[-2.55, -2.95], [2.55, -2.75]]) {
+    add(cyl(0.29, 0.86, 24), mat(0xb08a12, 0.4, 0.6), x, 0.43, z);
+    for (const y of [0.18, 0.68]) add(new THREE.TorusGeometry(0.295, 0.016, 6, 32), steel, x, y, z, Math.PI / 2);
+    put(label(0.28, 0.28, trefoil), x, 0.44, z + 0.296);
+    add(new THREE.CircleGeometry(0.34, 24), glow, x * 0.93, 0.004, z + 0.3, -Math.PI / 2);
+  }
+  const leak = new THREE.PointLight(0x58ff30, 1.6, 2.5); leak.position.set(-2.3, 0.3, -2.5); scene.add(leak);
 
   scene.add(new THREE.HemisphereLight(0xaac4bc, 0x2a2018, 1.1));
   const lamp = new THREE.PointLight(0xd8f4e0, 9, 7, 1.6); lamp.position.set(0, 2.3, -0.3); scene.add(lamp);

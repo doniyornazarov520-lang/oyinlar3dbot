@@ -5,7 +5,7 @@ import { isBad, ban } from '../server/mod';
 import { tellAdmins } from '../server/bot';
 import { SIZE, newGame, reveal, vote, tick, view, type Game } from './game';
 
-interface User { ws: WebSocket; id: string; name: string; talk: boolean; room?: Room; said: number }
+interface User { ws: WebSocket; id: string; name: string; talk: boolean; pid: string; room?: Room; said: number }
 interface Room { code: string; open: boolean; users: User[]; game?: Game }
 const rooms = new Map<string, Room>();
 const send = (u: User, m: object) => u.ws.readyState === 1 && u.ws.send(JSON.stringify(m));
@@ -14,6 +14,7 @@ const BOTS = ['Aziz', 'Malika', 'Viktor', 'Nilufar', 'Rustam', 'Sevara', 'Bekzod
 function push(r: Room) {
   r.users.forEach((u, i) => {
     const seat = r.game ? r.game.players.findIndex((p) => p.name === u.name) : i;
+    send(u, { t: 'voice', talk: u.talk && (r.game?.players[seat]?.alive ?? true), me: u.pid, peers: r.users.filter((x) => x !== u).map((x) => x.pid) });
     send(u, r.game ? { t: 'game', code: r.code, g: view(r.game, seat) } : { t: 'room', code: r.code, host: i === 0, names: r.users.map((x) => x.name) });
   });
 }
@@ -41,6 +42,7 @@ function handle(u: User, m: any) {
     room.users.push(u); u.room = room; return push(room);
   }
   if (!r) return;
+  if (m.t === 'rtc') { const to = r.users.find((x) => x.pid === m.to); if (to) send(to, { t: 'rtc', from: u.pid, data: m.data }); return; }
   if (m.t === 'leave') { leave(u); return send(u, { t: 'left' }); }
   if (m.t === 'start' && r.users[0] === u && !r.game) {
     const taken = r.users.map((x) => x.name);
@@ -73,7 +75,7 @@ export function connect(ws: WebSocket, identify: (init: string) => string | null
       if (!id) return ws.close();
       const p = db[id];
       if (process.env.BUNKER_BOT_TOKEN && !complete(p)) return ws.send(JSON.stringify({ t: 'err', text: 'Avval botda /start bosib ro‘yxatdan o‘ting.' }));
-      u = { ws, id, name: p?.name ?? 'Mehmon' + randomInt(99), talk: p ? !!p.rules : true, said: 0 };
+      u = { ws, id, name: p?.name ?? 'Mehmon' + randomInt(99), talk: p ? !!p.rules : true, pid: String(randomInt(1e12)), said: 0 };
     } catch (e) { console.error(e); }
   });
   ws.on('close', () => u && leave(u));
