@@ -55,7 +55,8 @@ export function makeScene(canvas: HTMLCanvasElement) {
   // stol va kursilar
   add(box(1.45, 0.07, 3.2), steel, 0, 0.76, -0.1);
   for (const x of [-0.6, 0.6]) for (const z of [-1.55, 1.35]) add(box(0.08, 0.75, 0.08), steel, x, 0.37, z);
-  for (const [x, z, a] of SEATS) { const sx = x * 1.05, back = 0.26; add(box(0.46, 0.06, 0.46), olive, sx, 0.47, z); add(box(0.46, 0.5, 0.05), olive, sx - Math.sin(a) * back, 0.78, z - Math.cos(a) * back).rotation.y = a; }
+  for (const [x, z, a] of SEATS) { const sx = x * 1.05, back = 0.26; add(box(0.46, 0.06, 0.46), olive, sx, 0.47, z);
+    for (const dx of [-0.19, 0.19]) for (const dz of [-0.19, 0.19]) add(box(0.045, 0.45, 0.045), steel, sx + dx, 0.225, z + dz); add(box(0.46, 0.5, 0.05), olive, sx - Math.sin(a) * back, 0.78, z - Math.cos(a) * back).rotation.y = a; }
   add(box(0.5, 0.02, 0.36), mat(0xd8d0a8), 0.05, 0.81, -0.2);
 
   // Realistik bunker: metall panellar, perchinlar, quvurlar, ventillar, radiatsiya belgilari
@@ -140,6 +141,40 @@ export function makeScene(canvas: HTMLCanvasElement) {
     pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag.y) * 0.003, -0.6, 0.35);
     drag = { x: e.clientX, y: e.clientY };
   });
+  // Har bir odam vaqti-vaqti bilan boshqasiga qaraydi, egiladi; gapirganda qo'l qimirlatadi.
+  const tags = SEATS.map(() => { const d = document.createElement('div'); d.className = 'tag'; document.body.append(d); return d; });
+  let names: string[] = [], talking = new Set<string>();
+  const lookNext = SEATS.map(() => 0), gest = SEATS.map(() => 0), point = new THREE.Vector3();
+  function animate(t: number, dt: number) {
+    const speaker = people.findIndex((_, i) => talking.has(names[i]));
+    people.forEach((p, i) => {
+      if (!p) return;
+      p.speaking = talking.has(names[i]);
+      if (t > lookNext[i]) {
+        lookNext[i] = t + 1.5 + Math.random() * 3;
+        const other = people[Math.floor(Math.random() * people.length)];
+        p.lookAt = other && other !== p ? other.headPosition() : null;
+      }
+      if (speaker >= 0 && speaker !== i && people[speaker]) p.lookAt = people[speaker]!.headPosition();
+      p.update(t, dt);
+      gest[i] += ((p.speaking ? 1 : 0) - gest[i]) * Math.min(1, dt * 4);
+      p.wave(t, gest[i]);
+      p.root.rotation.y = SEATS[i][2] + Math.sin(t * 0.5 + i * 2) * 0.05;
+      p.root.position.z = SEATS[i][1] + Math.sin(t * 0.37 + i) * 0.012;
+    });
+  }
+  function drawTags() {
+    tags.forEach((d, i) => {
+      const p = people[i];
+      if (!p || !names[i] || i === me) return void (d.hidden = true);
+      p.headPosition(point).y += 0.3; point.project(camera);
+      d.hidden = point.z > 1;
+      d.style.left = `${((point.x + 1) / 2) * canvas.clientWidth}px`; d.style.top = `${((1 - point.y) / 2) * canvas.clientHeight}px`;
+      const text = (talking.has(names[i]) ? '🔊 ' : '') + names[i];
+      if (d.textContent !== text) d.textContent = text;
+      d.classList.toggle('on', talking.has(names[i]));
+    });
+  }
   let last = 0;
   renderer.setAnimationLoop((ms) => {
     if (phone && ms - last < 31) return;
@@ -148,8 +183,9 @@ export function makeScene(canvas: HTMLCanvasElement) {
     if (canvas.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     alarm.intensity = 2 + 3 * Math.abs(Math.sin(ms / 900));
-    people.forEach((p) => p?.update(ms / 1000, dt));
+    animate(ms / 1000, dt);
     renderer.render(scene, camera);
+    drawTags();
   });
-  return { seat, alive: (list: boolean[]) => list.forEach((a, i) => people[i]?.setAlive(a)) };
+  return { seat, names: (list: string[], on: Set<string>) => { names = list; talking = on; }, alive: (list: boolean[]) => list.forEach((a, i) => people[i]?.setAlive(a)) };
 }

@@ -104,6 +104,12 @@ export class Character {
       .multiply(q().setFromAxisAngle(j.x, pitch));
   }
 
+  /** Gapirayotganda qo'l harakati; k: 0..1 */
+  wave(t: number, k: number) {
+    const j = this.joints.R_Forearm;
+    if (j) j.bone.quaternion.copy(j.rest).multiply(q().setFromAxisAngle(j.x, -k * (0.45 + 0.18 * Math.sin(t * 5))));
+  }
+
   headPosition(out = v()) { return this.head.getWorldPosition(out); }
 
   setAlive(alive: boolean) {

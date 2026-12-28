@@ -1,0 +1,6 @@
+// Tartib public/voice/bunker/{uz,en,ru}/{m,f}/<raqam>.mp3 yozuvlariga mos.
+export const LINES: Record<string, string[]> = {
+  uz: ['Mening kasbim bunkerda juda kerak bo‘ladi.', 'Shoshmang, avval hammani eshitaylik.', 'Kasal odam zaxirani tez tugatadi.', 'Ba’zilar bu yerda ortiqcha yuk bo‘ladi.', 'Ovqatni kim yetishtiradi? Shuni o‘ylang.', 'Men bilan omon qolish osonroq.', 'Kimdir nimanidir yashiryapti.', 'Kelajak uchun yoshlar ham kerak.', 'Meni chiqarsangiz, pushaymon bo‘lasiz.', 'His-tuyg‘uga emas, mantiqqa qaraylik.'],
+  en: ['My profession is vital in this bunker.', 'Wait, let us hear everyone first.', 'A sick person drains supplies fast.', 'Some people here are dead weight.', 'Who will grow food? Think about it.', 'Survival is easier with me around.', 'Somebody here is hiding something.', 'We need young people for the future.', 'Throw me out and you will regret it.', 'Use logic, not emotions.'],
+  ru: ['Моя профессия очень нужна в бункере.', 'Не спешите, выслушаем всех.', 'Больной быстро истратит припасы.', 'Кое-кто здесь лишний груз.', 'Кто будет выращивать еду? Подумайте.', 'Со мной выжить проще.', 'Кто-то здесь что-то скрывает.', 'Для будущего нужны и молодые.', 'Выгоните меня — пожалеете.', 'Думайте головой, а не чувствами.'],
+};

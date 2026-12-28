@@ -56,6 +56,7 @@ function handle(u: User, m: any) {
     if (isBad(text)) { const d = ban(u.id, `bunker chat: ${text}`); tellAdmins(`⛔ ${u.name}: ${d}\n${text}`); leave(u); return send(u, { t: 'err', text: `Qoida buzildi. Ban: ${d}` }); }
     return r.users.forEach((x) => send(x, { t: 'chat', text: `${u.name}: ${text}` }));
   }
+  if (m.t === 'talk') return r.users.forEach((x) => send(x, { t: 'talking', name: u.name, on: !!m.on && u.talk }));
   if (r.game) {
     const i = r.game.players.findIndex((p) => p.name === u.name);
     if (m.t === 'reveal') reveal(r.game, i, Number(m.card));
@@ -80,4 +81,18 @@ export function connect(ws: WebSocket, identify: (init: string) => string | null
   });
   ws.on('close', () => u && leave(u));
 }
-setInterval(() => rooms.forEach((r) => { if (r.game && r.game.phase !== 'end') { tick(r.game); push(r); } }), 1000);
+let clock = 0;
+setInterval(() => {
+  clock++;
+  rooms.forEach((r) => {
+    const g = r.game;
+    if (!g || g.phase === 'end') return;
+    tick(g); push(r);
+    // Bahs paytida botlar navbat bilan gapiradi.
+    const bots = g.players.filter((p) => p.bot && p.alive);
+    if (g.phase === 'talk' && clock % 5 === 0 && bots.length) {
+      const name = bots[randomInt(bots.length)].name, line = randomInt(10);
+      r.users.forEach((u) => send(u, { t: 'say', name, line }));
+    }
+  });
+}, 1000);

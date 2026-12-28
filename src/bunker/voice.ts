@@ -1,6 +1,7 @@
 import { T } from './i18n';
 /** Jonli ovoz: o'yinchilar orasida WebRTC, server faqat tanishtiradi. Chiqarilganlar faqat eshitadi. */
-export function voice(send: (m: object) => void, changed: () => void) {
+export function voice(send: (m: object) => void, changed: () => void, speaking: (on: boolean) => void) {
+  let meter: AudioContext | null = null, timer = 0;
   const peers = new Map<string, RTCPeerConnection>();
   let stream: MediaStream | null = null, talk = true;
   const route = () => peers.forEach((p) => p.getTransceivers().forEach((t) => void t.sender.replaceTrack(talk ? stream?.getAudioTracks()[0] ?? null : null)));
@@ -37,6 +38,19 @@ export function voice(send: (m: object) => void, changed: () => void) {
     async toggle() {
       if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
       else try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { alert(T('Mikrofonga ruxsat berilmadi')); }
+      // o'z ovoz balandligimizdan "gapiryapti" belgisi
+      clearInterval(timer); void meter?.close(); meter = null; speaking(false);
+      if (stream) {
+        meter = new AudioContext();
+        const a = meter.createAnalyser(), data = new Uint8Array(a.fftSize);
+        meter.createMediaStreamSource(stream).connect(a);
+        let was = false;
+        timer = window.setInterval(() => {
+          a.getByteTimeDomainData(data);
+          const on = talk && data.some((x) => Math.abs(x - 128) > 12);
+          if (on !== was) { was = on; speaking(on); }
+        }, 250);
+      }
       route(); changed();
     },
   };

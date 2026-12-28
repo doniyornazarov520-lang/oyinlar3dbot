@@ -1,5 +1,6 @@
 import { makeScene } from './scene';
 import { CATS } from './game';
+import { LINES } from './lines';
 import { T } from './i18n';
 import { voice } from './voice';
 
@@ -15,12 +16,30 @@ const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${l
 const send = (m: object) => ws.readyState === 1 && ws.send(JSON.stringify(m));
 ws.onopen = () => { send({ t: 'hello', init: tg?.initData ?? '' }); render(); };
 ws.onclose = () => { error = 'Aloqa uzildi. Ilovani qayta oching.'; render(); };
-const mic = voice(send, () => render());
+const mic = voice(send, () => render(), (on) => send({ t: 'talk', on }));
+const lang = new URLSearchParams(location.search).get('l') ?? 'uz';
+const talking = new Set<string>();
+const player = new Audio();
+addEventListener('pointerdown', () => { player.muted = true; player.src = `/voice/bunker/uz/m/0.mp3`; void player.play().catch(() => {}).then(() => { player.muted = false; }); }, { once: true });
+const sub = document.querySelector<HTMLDivElement>('#sub')!;
+const names = () => scene.names(state?.g ? state.g.players.map((p: any) => (p.alive ? p.name : '')) : [], talking);
+let hush = 0;
+function say(name: string, line: number) {
+  const seat = state?.g?.players.findIndex((p: any) => p.name === name) ?? -1;
+  if (seat < 0) return;
+  clearTimeout(hush); talking.clear(); talking.add(name); names();
+  sub.textContent = `${name}: ${(LINES[lang] ?? LINES.uz)[line]}`; sub.hidden = false;
+  player.src = `/voice/bunker/${LINES[lang] ? lang : 'uz'}/${[1, 2, 5].includes(seat) ? 'f' : 'm'}/${line}.mp3`;
+  void player.play().catch(() => {});
+  hush = window.setTimeout(() => { talking.delete(name); sub.hidden = true; names(); }, 4200);
+}
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.t === 'voice') return mic.peers(m);
   if (m.t === 'rtc') return void mic.signal(m.from, m.data);
   if (m.t === 'left') mic.close();
+  if (m.t === 'say') return say(m.name, m.line);
+  if (m.t === 'talking') { if (m.on) talking.add(m.name); else talking.delete(m.name); return names(); }
   if (m.t === 'rooms') rooms = m.rooms;
   else if (m.t === 'chat') { const p = document.createElement('p'); p.textContent = m.text; chat.querySelector('div')!.append(p); p.scrollIntoView(); return; }
   else if (m.t === 'err') error = m.text;
@@ -38,6 +57,7 @@ const box = (cls: string, ...kids: HTMLElement[]) => { const e = el('div', '', u
 
 function render() {
   const g = state?.g;
+  names();
   chat.hidden = !state;
   ui.replaceChildren();
   if (error) ui.append(el('p', error, undefined, 'err'));
@@ -66,7 +86,7 @@ function render() {
   ui.append(box('cards', ...me.cards.map((c: string, k: number) => {
     const can = g.phase === 'reveal' && me.alive && !g.done && !me.mine[k] && (g.round > 1 || k === 0);
     const b = el('button', '', can ? () => send({ t: 'reveal', card: k }) : undefined, `card${me.mine[k] ? ' shown' : ''}${can ? ' can' : ''}`);
-    b.append(el('small', CATS[k]), el('b', c)); return b;
+    b.append(el('i', ['🛠', '🧬', '❤️', '🎯', '🎒', '😨', '🤫'][k]), el('small', CATS[k]), el('b', c), el('em', me.mine[k] ? 'Ochilgan' : can ? 'Ochish' : 'Yopiq')); return b;
   }), ...(g.phase === 'talk' && me.alive && !g.done ? [el('button', 'Ovozga o‘tish', () => send({ t: 'ready' }))] : []),
     ...(g.phase === 'end' ? [el('button', 'Menyuga', () => send({ t: 'leave' }))] : [])));
 }

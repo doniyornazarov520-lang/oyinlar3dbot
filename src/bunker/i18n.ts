@@ -9,6 +9,9 @@ DECK.forEach((d, i) => d.forEach((c, k) => D.set(c, [en[i][k], ru[i][k]])));
 ['Profession', 'Age and sex', 'Health', 'Hobby', 'Baggage', 'Fear', 'Secret'].forEach((x, i) => D.set(CATS[i], [x, ['Профессия', 'Возраст и пол', 'Здоровье', 'Хобби', 'Багаж', 'Страх', 'Тайна'][i]]));
 [['Nuclear war: radiation outside. 2 years underground.', 'Ядерная война: снаружи радиация. 2 года под землёй.'], ['Unknown virus: the air is toxic. 14 months inside.', 'Неизвестный вирус: воздух отравлен. 14 месяцев внутри.'], ['New ice age: −60° outside. Wait 3 years.', 'Новый ледниковый период: −60°. Ждать 3 года.'], ['Asteroid strike: no sun. 18 months of darkness.', 'Удар астероида: солнца нет. 18 месяцев тьмы.']].forEach((x, i) => D.set(DISASTERS[i], x));
 `Xona kodi|Room code|Код комнаты
+Ochilgan|Revealed|Открыта
+Ochish|Reveal|Открыть
+Yopiq|Hidden|Скрыта
 Ochiq bunker ochish|Create public bunker|Открытый бункер
 Yopiq bunker ochish|Create private bunker|Закрытый бункер
 Kod bilan kirish|Join by code|Войти по коду
