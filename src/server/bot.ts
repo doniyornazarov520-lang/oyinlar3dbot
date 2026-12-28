@@ -1,12 +1,17 @@
 import { createHash } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { db, profile, save, banned, complete, type Lang } from './db';
 import { ban, findByName, nameError } from './mod';
 const TOKEN = process.env.BOT_TOKEN ?? '';
 const URL_ = process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? '';
 const PASS = process.env.ADMIN_PASSWORD ?? '';
 export const SECRET = createHash('sha256').update('hook' + TOKEN).digest('hex');
+const BUNKER = process.env.BUNKER_BOT_TOKEN ?? '';
+/** Bir xil ro'yxatdan o'tish ikkala bot uchun: joriy bot shu yerda saqlanadi. */
+const current = new AsyncLocalStorage<{ token: string; page: string }>();
+export const bunkerHook = (u: unknown) => current.run({ token: BUNKER, page: 'bunker.html' }, () => webhook(u));
 export const api = async (method: string, body: object) => {
-  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(`https://api.telegram.org/bot${current.getStore()?.token ?? TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) console.error(method, r.status, await r.text());
 };
 const say = (chat_id: number | string, text: string, keyboard?: object[][]) => api('sendMessage', { chat_id, text, ...(keyboard && { reply_markup: { inline_keyboard: keyboard } }) });
@@ -33,7 +38,7 @@ function next(id: number) {
   if (!p.name) return say(id, t.name);
   if (!p.g) return say(id, t.gender, [[{ text: t.m, callback_data: 'm' }, { text: t.f, callback_data: 'f' }]]);
   if (p.rules === undefined) return say(id, t.rules, [[{ text: t.yes, callback_data: 'yes' }, { text: t.no, callback_data: 'no' }]]);
-  return say(id, `${t.hello}, ${p.name}!`, [[{ text: t.play, web_app: { url: `${URL_}/?l=${p.lang}` } }]]);
+  return say(id, `${t.hello}, ${p.name}!`, [[{ text: t.play, web_app: { url: `${URL_}/${current.getStore()?.page ?? ''}?l=${p.lang}` } }]]);
 }
 
 const tries = new Map<number, number>();
@@ -94,6 +99,7 @@ export async function webhook(u: any) {
   return next(id);
 }
 export async function setupBot() {
+  if (BUNKER && URL_) await current.run({ token: BUNKER, page: 'bunker.html' }, () => api('setWebhook', { url: `${URL_}/telegram-bunker`, secret_token: SECRET, allowed_updates: ['message', 'callback_query'] }));
   if (!TOKEN || !URL_) return console.log('Bot o’chiq: BOT_TOKEN va PUBLIC_URL berilmagan.');
   await api('setWebhook', { url: `${URL_}/telegram`, secret_token: SECRET, allowed_updates: ['message', 'callback_query'] });
 }

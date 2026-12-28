@@ -10,6 +10,8 @@ import { rotate } from '../net/rotate';
 import { webhook, setupBot, setOnBan, tellAdmins, SECRET } from './bot';
 import { db, load, banned, complete, type Lang } from './db';
 import { isBad, ban } from './mod';
+import { bunkerHook } from './bot';
+import { connect as bunker } from '../bunker/server';
 
 const TOKEN = process.env.BOT_TOKEN ?? '';
 const BOTS = ['Viktor', 'Malika', 'Rustam', 'Nilufar', 'Don Karim', 'Aziz', 'Sevara', 'Bekzod', 'Kamola'];
@@ -22,11 +24,11 @@ const send = (u: User | undefined, m: object) => u?.ws.readyState === 1 && u.ws.
 const members = (r: Room) => r.seats.flatMap((id, seat) => (id && users.get(id) ? [{ seat, u: users.get(id)! }] : []));
 
 /** Telegram initData imzosini tekshiradi: birov boshqa odam nomidan kira olmaydi. */
-function telegramId(init: string): string | null {
+function telegramId(init: string, token = TOKEN): string | null {
   const p = new URLSearchParams(init), hash = p.get('hash');
   p.delete('hash');
   const data = [...p].map(([k, v]) => `${k}=${v}`).sort().join('\n');
-  const key = createHmac('sha256', 'WebAppData').update(TOKEN).digest();
+  const key = createHmac('sha256', 'WebAppData').update(token).digest();
   if (createHmac('sha256', key).update(data).digest('hex') !== hash || Date.now() / 1000 - Number(p.get('auth_date')) > 86400) return null;
   return String(JSON.parse(p.get('user') ?? '{}').id);
 }
@@ -138,12 +140,12 @@ const root = resolve('dist');
 const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
 const http = createServer(async (req, res) => {
   try {
-    if (req.method === 'POST' && req.url === '/telegram') {
+    if (req.method === 'POST' && (req.url === '/telegram' || req.url === '/telegram-bunker')) {
       if (req.headers['x-telegram-bot-api-secret-token'] !== SECRET) return void res.writeHead(403).end();
       let body = '';
       for await (const c of req) body += c;
       res.end();
-      return void (await webhook(JSON.parse(body)));
+      return void (await (req.url === '/telegram' ? webhook : bunkerHook)(JSON.parse(body)));
     }
     const path = decodeURIComponent(new URL(req.url!, 'http://x').pathname);
     const file = resolve(root, '.' + (path === '/' ? '/index.html' : path));
@@ -152,7 +154,15 @@ const http = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(body);
   } catch { if (!res.headersSent) res.writeHead(404).end(); }
 });
-new WebSocketServer({ server: http, path: '/ws', maxPayload: 32_000 }).on('connection', (ws) => {
+const bunkerWss = new WebSocketServer({ noServer: true, maxPayload: 4_000 });
+const mafiaWss = new WebSocketServer({ noServer: true, maxPayload: 32_000 });
+const BT = process.env.BUNKER_BOT_TOKEN ?? '';
+http.on('upgrade', (req, socket, head) => {
+  if (req.url === '/ws') mafiaWss.handleUpgrade(req, socket, head, (ws) => mafiaWss.emit('connection', ws));
+  else if (req.url === '/ws-bunker') bunkerWss.handleUpgrade(req, socket, head, (ws) => bunker(ws, (init) => (BT ? telegramId(init, BT) : String(randomInt(1e9)))));
+  else socket.destroy();
+});
+mafiaWss.on('connection', (ws) => {
   let u: User | undefined;
   ws.on('message', (raw) => {
     try {
