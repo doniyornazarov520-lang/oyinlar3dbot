@@ -137,7 +137,7 @@ function handle(u: User, m: any) {
 }
 
 const root = resolve('dist');
-const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 const http = createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && (req.url === '/telegram' || req.url === '/telegram-bunker')) {

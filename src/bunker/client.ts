@@ -1,4 +1,5 @@
 import { makeScene } from './scene';
+import { intro } from '../intro';
 import { CATS } from './game';
 import { LINES } from './lines';
 import { T } from './i18n';
@@ -8,6 +9,7 @@ const tg = (window as any).Telegram?.WebApp;
 tg?.ready(); tg?.expand();
 if (tg?.isVersionAtLeast?.('8.0')) tg.requestFullscreen?.();
 const scene = makeScene(document.querySelector('canvas')!);
+intro(scene.ready);
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
 const chat = document.querySelector<HTMLDivElement>('#chat')!;
 const input = chat.querySelector('input')!;

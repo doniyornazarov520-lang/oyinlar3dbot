@@ -91,7 +91,7 @@ export default function App() {
     };
     const base = import.meta.env.BASE_URL;
     stage.load(Object.fromEntries(MODELS.map((m) => [m, `${base}models/${m}.glb`])), setProgress)
-      .then(() => { setReady(true); (window as unknown as { __nightfall: unknown }).__nightfall = { stage, game }; })
+      .then(() => { setReady(true); window.dispatchEvent(new Event('mafia-ready')); (window as unknown as { __nightfall: unknown }).__nightfall = { stage, game }; })
       .catch((e) => { console.error(e); setError("3D modellar yuklanmadi. Loyihani server orqali oching (README)."); });
     return () => stage.dispose();
     // sahna bir marta yaratiladi

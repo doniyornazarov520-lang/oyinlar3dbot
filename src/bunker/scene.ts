@@ -141,12 +141,16 @@ export function makeScene(canvas: HTMLCanvasElement) {
     seat(me); setAlive(living);
   }
   function dress(list: { g: G; job: string | null }[]) {
+    const pending: Promise<void>[] = [];
     const count = { m: 0, f: 0 };
-    list.forEach((x, i) => { const civil = CIVIL[x.g][count[x.g]++ % 4]; void wear(i, (x.job && UNIFORM[x.job]?.[x.g]) || civil); });
+    list.forEach((x, i) => { const civil = CIVIL[x.g][count[x.g]++ % 4]; pending.push(wear(i, (x.job && UNIFORM[x.job]?.[x.g]) || civil)); });
+    return Promise.all(pending);
   }
   let living: boolean[] = [];
   const setAlive = (list: boolean[]) => { living = list; list.forEach((a, i) => people[i]?.setAlive(a)); };
-  dress(START.map((g) => ({ g, job: null })));
+  // Intro tugaguncha hamma model yuklanadi: o'yin ichida qotish va bo'sh stullar bo'lmaydi.
+  const all = [...CIVIL.m, ...CIVIL.f, 'soldier', 'sniper', 'medic', 'nurse', 'builder'];
+  const ready = Promise.all([dress(START.map((g) => ({ g, job: null }))), ...all.map(async (id) => renderer.compileAsync((await load(id)).scene, camera, scene))]).then(() => renderer.compileAsync(scene, camera));
   // Kamera o'z o'rnimizda turadi; o'z boshimiz ko'rinmaydi.
   function seat(i: number) {
     me = i;
@@ -212,5 +216,5 @@ export function makeScene(canvas: HTMLCanvasElement) {
     renderer.render(scene, camera);
     drawTags();
   });
-  return { seat, names: (list: string[], on: Set<string>) => { names = list; talking = on; }, dress, alive: setAlive };
+  return { seat, names: (list: string[], on: Set<string>) => { names = list; talking = on; }, dress, ready, alive: setAlive };
 }
