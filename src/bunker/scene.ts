@@ -197,6 +197,7 @@ export function makeScene(canvas: HTMLCanvasElement) {
       const text = (talking.has(names[i]) ? '🔊 ' : '') + names[i];
       if (d.textContent !== text) d.textContent = text;
       d.classList.toggle('on', talking.has(names[i]));
+      d.classList.toggle('vip', names[i].startsWith('👑'));
     });
   }
   let last = 0;

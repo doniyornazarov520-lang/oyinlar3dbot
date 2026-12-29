@@ -174,7 +174,7 @@ mafiaWss.on('connection', (ws) => {
         if (old) { leave(old); old.ws.close(); }
         const p = TOKEN ? db[id] : undefined;
         if (TOKEN && !complete(p)) return ws.send(JSON.stringify({ t: 'err', code: 'reg' }));
-        u = { ws, id, name: p?.name ?? (String(m.name).slice(0, 16) || 'Mehmon'), g: p?.g ?? (m.g === 'f' ? 'f' : 'm'),
+        u = { ws, id, name: (p?.admin ? '👑 ' : '') + (p?.name ?? (String(m.name).slice(0, 16) || 'Mehmon')), g: p?.g ?? (m.g === 'f' ? 'f' : 'm'),
           lang: p?.lang ?? (m.l === 'ru' || m.l === 'en' ? m.l : 'uz'), talk: p ? !!p.rules : true, said: 0 };
         users.set(id, u);
         if (banned(id)) send(u, { t: 'err', code: 'ban' });

@@ -59,7 +59,7 @@ async function admin(id: number, messageId: number, cmd: string, args: string[])
     if ((tries.get(id) ?? 0) >= 5 || !PASS) return;
     if (args.join(' ') !== PASS) { tries.set(id, (tries.get(id) ?? 0) + 1); return say(id, 'Parol xato.'); }
     p.admin = true; save();
-    return say(id, 'Admin rejimi:\n/bans\n/ban Ism kunlar sabab (0 = umrbod)\n/unban Ism\n/broadcast matn\n/stats\n/logout');
+    return say(id, 'Admin rejimi:\n/bans\n/ban Ism kunlar sabab (0 = umrbod)\n/unban Ism\n/adult Ism (18+ ruxsat)\n/nick yangi ismingiz\n/broadcast matn\n/stats\n/logout');
   }
   if (!p.admin) return;
   if (cmd === '/logout') { p.admin = false; save(); return say(id, 'Chiqdingiz.'); }
@@ -67,6 +67,20 @@ async function admin(id: number, messageId: number, cmd: string, args: string[])
   if (cmd === '/bans') {
     const list = Object.keys(db).filter(banned).map((x) => `${db[x].name}: ${until(db[x].banUntil!, 'umrbod')} — ${db[x].reason}`);
     return say(id, list.join('\n').slice(0, 4000) || 'Ban yo’q.');
+  }
+  if (cmd === '/adult') {
+    const target = findByName(args[0] ?? '');
+    if (!target) return say(id, 'Bunday ism topilmadi.');
+    db[target].adult = true; save();
+    await say(id, '18+ ruxsat berildi.');
+    return current.run({ token: BUNKER, page: 'bunker.html' }, () => next(Number(target)));
+  }
+  if (cmd === '/nick') {
+    // faqat admin uchun: bo'sh joyli nom ham mumkin, masalan DNAZAROV STUDIO
+    const name = args.join(' ').slice(0, 20), other = findByName(name);
+    if (name.length < 2 || (other && other !== String(id))) return say(id, 'Ism juda qisqa yoki band.');
+    p.name = name; save();
+    return say(id, `Yangi ismingiz: 👑 ${name}. O'yinni yopib qayta oching.`);
   }
   if (cmd === '/ban' || cmd === '/unban') {
     const target = findByName(args[0] ?? '');
@@ -98,7 +112,7 @@ export async function webhook(u: any) {
   const m = u.message;
   if (!m?.text || m.chat.type !== 'private') return;
   const id: number = m.from.id, p = profile(id), [cmd, ...args] = m.text.trim().split(/\s+/);
-  if (['/admin', '/logout', '/stats', '/bans', '/ban', '/unban', '/broadcast'].includes(cmd)) return admin(id, m.message_id, cmd, args);
+  if (['/admin', '/logout', '/stats', '/bans', '/ban', '/unban', '/broadcast', '/adult', '/nick'].includes(cmd)) return admin(id, m.message_id, cmd, args);
   if (cmd === '/lang') p.lang = undefined;
   else if (cmd === '/rules') p.rules = undefined;
   else if (!cmd.startsWith('/') && p.lang && !p.name && !banned(id)) {

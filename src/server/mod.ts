@@ -23,6 +23,7 @@ export const findByName = (name: string) => Object.keys(db).find((id) => db[id].
 const RESERVED = ['viktor', 'malika', 'rustam', 'nilufar', 'donkarim', 'aziz', 'sevara', 'bekzod', 'kamola', 'mehmon', 'admin'];
 export function nameError(name: string, id: string): 'format' | 'taken' | null {
   if (!/^[\p{L}\p{N}_’ʻ'-]{2,16}$/u.test(name) || isBad(name)) return 'format';
+  if (key(name).includes('dnazarov')) return 'taken'; // muallif nomi
   const other = findByName(name);
   return RESERVED.includes(key(name)) || (other && other !== id) ? 'taken' : null;
 }
