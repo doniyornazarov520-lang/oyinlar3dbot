@@ -63,7 +63,7 @@ function render() {
   if (error) ui.append(el('p', error, undefined, 'err'));
   if (!state) {
     const code = el('input') as HTMLInputElement; code.placeholder = T('Xona kodi'); code.maxLength = 5;
-    ui.append(box('menu', el('h1', 'BUNKER: LASTLIGHT'), el('small', 'by DNAZAROV STUDIO'),
+    ui.append(box('menu', el('h1', 'BUNKER: LASTLIGHT 🔞'), el('small', '18+: faqat kattalar uchun'), el('small', 'by DNAZAROV STUDIO'),
       el('button', 'Ochiq bunker ochish', () => send({ t: 'create', open: true })), el('button', 'Yopiq bunker ochish', () => send({ t: 'create', open: false })),
       code, el('button', 'Kod bilan kirish', () => send({ t: 'join', code: code.value })), el('button', 'Ochiq xonalarni ko‘rish', () => send({ t: 'list' })),
       ...rooms.map((r) => el('button', `${r.host} · ${r.n}/8`, () => send({ t: 'join', code: r.code })))));

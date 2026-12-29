@@ -27,6 +27,11 @@ const T = {
   ru: { name: 'Отправьте игровое имя (2–16 символов, без пробелов).', format: 'Это имя не подходит. Отправьте другое.', taken: 'Это имя занято. Отправьте другое.', gender: 'Ваш пол:', m: 'Мужчина', f: 'Женщина',
     rules: 'Правила: мат, оскорбления и угрозы запрещены. Наказание: 1 день, затем 7 дней, затем бан навсегда.\nБез согласия играть можно, но чат и микрофон будут отключены.', yes: 'Согласен', no: 'Не согласен', hello: 'Привет', play: 'Открыть игру', banned: 'Вы заблокированы', forever: 'навсегда' },
 };
+const AGE = {
+  uz: { ask: '🔞 BUNKER: Lastlight — 18+ o’yin. Unda omon qolish, kasallik va kimni tashqarida qoldirish kabi og’ir mavzular bor. Yoshingiz 18 da yoki kattami?', y: 'Ha, 18+', n: 'Yo’q', no: '🔞 Kechirasiz, bu o’yin faqat 18 yoshdan kattalar uchun.' },
+  en: { ask: '🔞 BUNKER: Lastlight is 18+. It deals with heavy themes such as survival, illness and who gets left outside. Are you 18 or older?', y: 'Yes, 18+', n: 'No', no: '🔞 Sorry, this game is for adults (18+) only.' },
+  ru: { ask: '🔞 BUNKER: Lastlight — игра 18+. В ней есть тяжёлые темы: выживание, болезни и кого оставить снаружи. Вам уже есть 18?', y: 'Да, 18+', n: 'Нет', no: '🔞 Извините, игра только для взрослых (18+).' },
+};
 const until = (ms: number, forever: string) => (ms > 4e12 ? forever : new Date(ms + 5 * 3600_000).toISOString().slice(0, 16).replace('T', ' '));
 
 /** Profilda nima yetishmasa, o'shani so'raydi; hammasi bor bo'lsa o'yin tugmasini beradi. */
@@ -35,6 +40,11 @@ function next(id: number) {
   if (!p.lang) return say(id, 'Tilni tanlang / Choose a language / Выберите язык', [[{ text: 'O’zbek', callback_data: 'uz' }, { text: 'English', callback_data: 'en' }, { text: 'Русский', callback_data: 'ru' }]]);
   const t = T[p.lang];
   if (banned(id)) return say(id, `⛔ ${t.banned}: ${until(p.banUntil!, t.forever)}`);
+  // Bunker 18+: yosh bir marta so'raladi, "yo'q" javobi o'zgartirilmaydi.
+  if (current.getStore()?.page === 'bunker.html' && p.adult !== true) {
+    if (p.adult === false) return say(id, AGE[p.lang].no);
+    return say(id, AGE[p.lang].ask, [[{ text: AGE[p.lang].y, callback_data: 'adult' }, { text: AGE[p.lang].n, callback_data: 'minor' }]]);
+  }
   if (!p.name) return say(id, t.name);
   if (!p.g) return say(id, t.gender, [[{ text: t.m, callback_data: 'm' }, { text: t.f, callback_data: 'f' }]]);
   if (p.rules === undefined) return say(id, t.rules, [[{ text: t.yes, callback_data: 'yes' }, { text: t.no, callback_data: 'no' }]]);
@@ -79,6 +89,7 @@ export async function webhook(u: any) {
     const id: number = q.from.id, p = profile(id), d: string = q.data;
     await api('answerCallbackQuery', { callback_query_id: q.id });
     if (d === 'uz' || d === 'en' || d === 'ru') p.lang = d as Lang;
+    else if (d === 'adult' || d === 'minor') p.adult ??= d === 'adult';
     else if (d === 'm' || d === 'f') p.g = d;
     else if (d === 'yes' || d === 'no') p.rules = d === 'yes';
     save();

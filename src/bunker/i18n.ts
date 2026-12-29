@@ -11,6 +11,8 @@ DECK.forEach((d, i) => d.forEach((c, k) => D.set(c, [en[i][k], ru[i][k]])));
 `Xona kodi|Room code|Код комнаты
 Ochilgan|Revealed|Открыта
 Ochish|Reveal|Открыть
+18+: faqat kattalar uchun|18+: adults only|18+: только для взрослых
+🔞 18+: botda /start bosib yoshingizni tasdiqlang.|🔞 18+: confirm your age with /start in the bot.|🔞 18+: подтвердите возраст командой /start в боте.
 Yopiq|Hidden|Скрыта
 Ochiq bunker ochish|Create public bunker|Открытый бункер
 Yopiq bunker ochish|Create private bunker|Закрытый бункер

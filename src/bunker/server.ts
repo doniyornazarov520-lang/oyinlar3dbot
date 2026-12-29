@@ -77,6 +77,7 @@ export function connect(ws: WebSocket, identify: (init: string) => string | null
       if (!id) return ws.close();
       const p = db[id];
       if (process.env.BUNKER_BOT_TOKEN && !complete(p)) return ws.send(JSON.stringify({ t: 'err', text: 'Avval botda /start bosib ro‘yxatdan o‘ting.' }));
+      if (process.env.BUNKER_BOT_TOKEN && !p?.adult) return ws.send(JSON.stringify({ t: 'err', text: '🔞 18+: botda /start bosib yoshingizni tasdiqlang.' }));
       u = { ws, id, name: p?.name ?? 'Mehmon' + randomInt(99), talk: p ? !!p.rules : true, pid: String(randomInt(1e12)), g: p?.g ?? 'm', said: 0 };
     } catch (e) { console.error(e); }
   });

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 export type Lang = 'uz' | 'en' | 'ru';
-export interface Profile { lang?: Lang; name?: string; g?: 'm' | 'f'; rules?: boolean; strikes?: number; banUntil?: number; reason?: string; admin?: boolean }
+export interface Profile { lang?: Lang; name?: string; g?: 'm' | 'f'; rules?: boolean; adult?: boolean; strikes?: number; banUntil?: number; reason?: string; admin?: boolean }
 const { UPSTASH_REDIS_REST_URL: URL_, UPSTASH_REDIS_REST_TOKEN: KEY } = process.env;
 export const db: Record<string, Profile> = {};
 
