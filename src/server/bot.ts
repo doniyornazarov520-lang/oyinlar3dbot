@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { db, profile, save, banned, complete, type Lang } from './db';
+import { db, profile, save, banned, complete, type Lang, type Game } from './db';
 import { ban, findByName, nameError } from './mod';
 const TOKEN = process.env.BOT_TOKEN ?? '';
 const URL_ = process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? '';
@@ -28,9 +28,9 @@ const T = {
     rules: 'Правила: мат, оскорбления и угрозы запрещены. Наказание: 1 день, затем 7 дней, затем бан навсегда.\nБез согласия играть можно, но чат и микрофон будут отключены.', yes: 'Согласен', no: 'Не согласен', hello: 'Привет', play: 'Открыть игру', banned: 'Вы заблокированы', forever: 'навсегда' },
 };
 const AGE = {
-  uz: { ask: '🔞 BUNKER: Lastlight — 18+ o’yin. Unda omon qolish, kasallik va kimni tashqarida qoldirish kabi og’ir mavzular bor. Yoshingiz 18 da yoki kattami?', y: 'Ha, 18+', n: 'Yo’q', no: '🔞 Kechirasiz, bu o’yin faqat 18 yoshdan kattalar uchun.' },
-  en: { ask: '🔞 BUNKER: Lastlight is 18+. It deals with heavy themes such as survival, illness and who gets left outside. Are you 18 or older?', y: 'Yes, 18+', n: 'No', no: '🔞 Sorry, this game is for adults (18+) only.' },
-  ru: { ask: '🔞 BUNKER: Lastlight — игра 18+. В ней есть тяжёлые темы: выживание, болезни и кого оставить снаружи. Вам уже есть 18?', y: 'Да, 18+', n: 'Нет', no: '🔞 Извините, игра только для взрослых (18+).' },
+  uz: { ask: '🔞 BUNKER: Lastlight — 18+ o’yin. Unda omon qolish, kasallik va kimni tashqarida qoldirish kabi og’ir mavzular bor. Yoshingiz 18 da yoki kattami?', y: 'Ha, 18+', n: 'Yo’q', no: '🔞 Kechirasiz, bu o’yin faqat 18 yoshdan kattalar uchun.\n\nShikoyat bo’lsa, adminga yozing: @doniyor_uzbe va ID yuboring:' },
+  en: { ask: '🔞 BUNKER: Lastlight is 18+. It deals with heavy themes such as survival, illness and who gets left outside. Are you 18 or older?', y: 'Yes, 18+', n: 'No', no: '🔞 Sorry, this game is for adults (18+) only.\n\nTo appeal, message the admin @doniyor_uzbe and send your ID:' },
+  ru: { ask: '🔞 BUNKER: Lastlight — игра 18+. В ней есть тяжёлые темы: выживание, болезни и кого оставить снаружи. Вам уже есть 18?', y: 'Да, 18+', n: 'Нет', no: '🔞 Извините, игра только для взрослых (18+).\n\nЕсли это ошибка, напишите админу @doniyor_uzbe и отправьте свой ID:' },
 };
 const until = (ms: number, forever: string) => (ms > 4e12 ? forever : new Date(ms + 5 * 3600_000).toISOString().slice(0, 16).replace('T', ' '));
 
@@ -39,16 +39,42 @@ function next(id: number) {
   const p = profile(id);
   if (!p.lang) return say(id, 'Tilni tanlang / Choose a language / Выберите язык', [[{ text: 'O’zbek', callback_data: 'uz' }, { text: 'English', callback_data: 'en' }, { text: 'Русский', callback_data: 'ru' }]]);
   const t = T[p.lang];
-  if (banned(id)) return say(id, `⛔ ${t.banned}: ${until(p.banUntil!, t.forever)}`);
+  if (banned(id, game())) return say(id, `⛔ ${t.banned}: ${until(p.ban![game()]!.until, t.forever)}`);
   // Bunker 18+: yosh bir marta so'raladi, "yo'q" javobi o'zgartirilmaydi.
   if (current.getStore()?.page === 'bunker.html' && p.adult !== true) {
-    if (p.adult === false) return say(id, AGE[p.lang].no);
+    if (p.adult === false) return say(id, `${AGE[p.lang].no} ${id}`);
     return say(id, AGE[p.lang].ask, [[{ text: AGE[p.lang].y, callback_data: 'adult' }, { text: AGE[p.lang].n, callback_data: 'minor' }]]);
   }
   if (!p.name) return say(id, t.name);
   if (!p.g) return say(id, t.gender, [[{ text: t.m, callback_data: 'm' }, { text: t.f, callback_data: 'f' }]]);
   if (p.rules === undefined) return say(id, t.rules, [[{ text: t.yes, callback_data: 'yes' }, { text: t.no, callback_data: 'no' }]]);
   return say(id, `${t.hello}, ${p.name}!`, [[{ text: t.play, web_app: { url: `${URL_}/${current.getStore()?.page ?? ''}?l=${p.lang}` } }]]);
+}
+
+const game = (): Game => (current.getStore()?.page === 'bunker.html' ? 'bunker' : 'mafia');
+/** Kim qaysi botdan foydalanayotgani va Telegramdagi ismi. */
+function seen(from: any) {
+  const p = profile(from.id);
+  p.user = from.username;
+  p.full = [from.first_name, from.last_name].filter(Boolean).join(' ');
+  (p.bots ??= {})[game()] = true;
+  save();
+}
+/** Admin kiritgan ID, @username yoki o'yindagi ism bo'yicha topadi. */
+function find(q = '') {
+  if (/^\d+$/.test(q) && db[q]) return q;
+  if (q.startsWith('@')) return Object.keys(db).find((x) => db[x].user?.toLowerCase() === q.slice(1).toLowerCase());
+  return findByName(q);
+}
+const card = (x: string) => `${db[x].full || '—'}${db[x].user ? ` @${db[x].user}` : ''}\nID: ${x} · o'yinda: ${db[x].name ?? '—'}${banned(x, game()) ? ' ⛔' : ''}`;
+/** Uzun ro'yxat Telegram chegarasiga sig'ishi uchun bo'lib yuboriladi. */
+async function sendList(id: number, head: string, rows: string[]) {
+  let part = head;
+  for (const row of rows) {
+    if (part.length + row.length > 3800) { await say(id, part); part = ''; }
+    part += `\n\n${row}`;
+  }
+  await say(id, part);
 }
 
 const tries = new Map<number, number>();
@@ -59,18 +85,21 @@ async function admin(id: number, messageId: number, cmd: string, args: string[])
     if ((tries.get(id) ?? 0) >= 5 || !PASS) return;
     if (args.join(' ') !== PASS) { tries.set(id, (tries.get(id) ?? 0) + 1); return say(id, 'Parol xato.'); }
     p.admin = true; save();
-    return say(id, 'Admin rejimi:\n/bans\n/ban Ism kunlar sabab (0 = umrbod)\n/unban Ism\n/adult Ism (18+ ruxsat)\n/nick yangi ismingiz\n/broadcast matn\n/stats\n/logout');
+    return say(id, 'Admin rejimi:\n/bans\n/ban KIM kunlar sabab (0 = umrbod)\n/unban KIM\n/adult KIM (18+ ruxsat)\n(KIM = ID, @username yoki o’yindagi ism)\n/nick yangi ismingiz\n/broadcast matn\n/stats\n/logout');
   }
   if (!p.admin) return;
   if (cmd === '/logout') { p.admin = false; save(); return say(id, 'Chiqdingiz.'); }
-  if (cmd === '/stats') return say(id, `Foydalanuvchilar: ${Object.values(db).filter(complete).length}`);
+  if (cmd === '/stats') {
+    const list = Object.keys(db).filter((x) => db[x].bots?.[game()]);
+    return sendList(id, `${game() === 'bunker' ? 'BUNKER' : 'MAFIA'} botidan foydalanuvchilar: ${list.length}`, list.map(card));
+  }
   if (cmd === '/bans') {
-    const list = Object.keys(db).filter(banned).map((x) => `${db[x].name}: ${until(db[x].banUntil!, 'umrbod')} — ${db[x].reason}`);
-    return say(id, list.join('\n').slice(0, 4000) || 'Ban yo’q.');
+    const list = Object.keys(db).filter((x) => banned(x, game())).map((x) => `${card(x)}\n${until(db[x].ban![game()]!.until, 'umrbod')} — ${db[x].ban![game()]!.reason}`);
+    return list.length ? sendList(id, `Ban olganlar (${game() === 'bunker' ? 'BUNKER' : 'MAFIA'}):`, list) : say(id, 'Ban yo’q.');
   }
   if (cmd === '/adult') {
-    const target = findByName(args[0] ?? '');
-    if (!target) return say(id, 'Bunday ism topilmadi.');
+    const target = find(args[0]);
+    if (!target) return say(id, 'Bunday ID yoki ism topilmadi.');
     db[target].adult = true; save();
     await say(id, '18+ ruxsat berildi.');
     return current.run({ token: BUNKER, page: 'bunker.html' }, () => next(Number(target)));
@@ -83,15 +112,15 @@ async function admin(id: number, messageId: number, cmd: string, args: string[])
     return say(id, `Yangi ismingiz: 👑 ${name}. O'yinni yopib qayta oching.`);
   }
   if (cmd === '/ban' || cmd === '/unban') {
-    const target = findByName(args[0] ?? '');
-    if (!target) return say(id, 'Bunday ism topilmadi.');
-    if (cmd === '/unban') { Object.assign(db[target], { banUntil: 0, strikes: 0 }); save(); return say(id, 'Bandan chiqarildi.'); }
-    const d = ban(target, args.slice(2).join(' ') || 'admin qarori', Number(args[1] ?? 1) || 0);
-    onBan(target);
+    const target = find(args[0]);
+    if (!target) return say(id, 'Topilmadi. ID, @username yoki o’yindagi ismni yozing (/stats).');
+    if (cmd === '/unban') { delete db[target].ban?.[game()]; save(); return say(id, 'Bandan chiqarildi.'); }
+    const d = ban(target, args.slice(2).join(' ') || 'admin qarori', game(), Number(args[1] ?? 1) || 0);
+    if (game() === 'mafia') onBan(target);
     return say(id, `Ban: ${d}`);
   }
   if (cmd === '/broadcast' && args.length) {
-    const all = Object.keys(db).filter((x) => db[x].lang);
+    const all = Object.keys(db).filter((x) => db[x].lang && (!db[x].bots || db[x].bots![game()]));
     for (const x of all) { await say(x, args.join(' ')); await new Promise((r) => setTimeout(r, 60)); }
     return say(id, `Yuborildi: ${all.length}`);
   }
@@ -101,6 +130,7 @@ export async function webhook(u: any) {
   const q = u.callback_query;
   if (q) {
     const id: number = q.from.id, p = profile(id), d: string = q.data;
+    seen(q.from);
     await api('answerCallbackQuery', { callback_query_id: q.id });
     if (d === 'uz' || d === 'en' || d === 'ru') p.lang = d as Lang;
     else if (d === 'adult' || d === 'minor') p.adult ??= d === 'adult';
@@ -112,10 +142,11 @@ export async function webhook(u: any) {
   const m = u.message;
   if (!m?.text || m.chat.type !== 'private') return;
   const id: number = m.from.id, p = profile(id), [cmd, ...args] = m.text.trim().split(/\s+/);
+  seen(m.from);
   if (['/admin', '/logout', '/stats', '/bans', '/ban', '/unban', '/broadcast', '/adult', '/nick'].includes(cmd)) return admin(id, m.message_id, cmd, args);
   if (cmd === '/lang') p.lang = undefined;
   else if (cmd === '/rules') p.rules = undefined;
-  else if (!cmd.startsWith('/') && p.lang && !p.name && !banned(id)) {
+  else if (!cmd.startsWith('/') && p.lang && !p.name && !banned(id, game())) {
     const name = m.text.trim(), bad = nameError(name, String(id));
     if (bad) return say(id, T[p.lang][bad]);
     p.name = name;

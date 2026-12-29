@@ -29,7 +29,7 @@ function leave(u: User) {
   if (r.users.length) push(r); else rooms.delete(r.code);
 }
 function handle(u: User, m: any) {
-  if (banned(u.id)) return send(u, { t: 'err', text: 'Siz bloklangansiz.' });
+  if (banned(u.id, 'bunker')) return send(u, { t: 'err', text: 'Siz bloklangansiz.' });
   const r = u.room;
   if (m.t === 'list') return send(u, { t: 'rooms', rooms: [...rooms.values()].filter((x) => x.open && !x.game && x.users.length < SIZE).map((x) => ({ code: x.code, host: x.users[0].name, n: x.users.length })) });
   if (!r && m.t === 'create') {
@@ -54,7 +54,7 @@ function handle(u: User, m: any) {
     if (!u.talk) return send(u, { t: 'err', text: 'Qoidalarga rozi bo‘lmagansiz: botda /rules' });
     if (Date.now() - u.said < 700) return;
     u.said = Date.now();
-    if (isBad(text)) { const d = ban(u.id, `bunker chat: ${text}`); tellAdmins(`⛔ ${u.name}: ${d}\n${text}`); leave(u); return send(u, { t: 'err', text: `Qoida buzildi. Ban: ${d}` }); }
+    if (isBad(text)) { const d = ban(u.id, `bunker chat: ${text}`, 'bunker'); tellAdmins(`⛔ ${u.name}: ${d}\n${text}`); leave(u); return send(u, { t: 'err', text: `Qoida buzildi. Ban: ${d}` }); }
     return r.users.forEach((x) => send(x, { t: 'chat', text: `${u.name}: ${text}` }));
   }
   if (m.t === 'talk') return r.users.forEach((x) => send(x, { t: 'talking', name: u.name, on: !!m.on && u.talk }));
@@ -79,6 +79,7 @@ export function connect(ws: WebSocket, identify: (init: string) => string | null
       if (process.env.BUNKER_BOT_TOKEN && !complete(p)) return ws.send(JSON.stringify({ t: 'err', text: 'Avval botda /start bosib ro‘yxatdan o‘ting.' }));
       if (process.env.BUNKER_BOT_TOKEN && !p?.adult) return ws.send(JSON.stringify({ t: 'err', text: '🔞 18+: botda /start bosib yoshingizni tasdiqlang.' }));
       u = { ws, id, name: (p?.admin ? '👑 ' : '') + (p?.name ?? 'Mehmon' + randomInt(99)), talk: p ? !!p.rules : true, pid: String(randomInt(1e12)), g: p?.g ?? 'm', said: 0 };
+      if (p) (p.bots ??= {}).bunker = true;
     } catch (e) { console.error(e); }
   });
   ws.on('close', () => u && leave(u));

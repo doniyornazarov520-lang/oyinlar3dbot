@@ -1,4 +1,4 @@
-import { db, profile, save } from './db';
+import { db, profile, save, type Game } from './db';
 // Faqat so'z boshidan va aniq shakllar tekshiriladi: oddiy so'zlar ban bo'lib ketmasligi kerak.
 const BAD = [
   /^(jalab|qanjiq|qo?toq|dalbayob|gandon)/, /^sik(ay|aman|ib|ish|tir|ti$)/, /^am(ingni|ingga)/,
@@ -9,12 +9,11 @@ const BAD = [
 export const isBad = (text: string) => text.toLowerCase().replace(/[’‘ʻʼ'`*._-]/g, '').split(/[^\p{L}]+/u).some((w) => BAD.some((r) => r.test(w)));
 
 const DAY = 86_400_000, FOREVER = 4_102_444_800_000;
-export function ban(id: string, reason: string, days?: number) {
+export function ban(id: string, reason: string, game: Game, days?: number) {
   const p = profile(id);
-  p.strikes = (p.strikes ?? 0) + 1;
-  const d = days ?? [1, 7, 0][Math.min(p.strikes, 3) - 1];
-  p.banUntil = d ? Date.now() + d * DAY : FOREVER;
-  p.reason = reason.slice(0, 200);
+  const strikes = (p.ban?.[game]?.strikes ?? 0) + 1;
+  const d = days ?? [1, 7, 0][Math.min(strikes, 3) - 1];
+  (p.ban ??= {})[game] = { strikes, until: d ? Date.now() + d * DAY : FOREVER, reason: reason.slice(0, 200) };
   save();
   return d ? `${d} kun` : 'umrbod';
 }

@@ -84,7 +84,7 @@ function newCode() {
 
 function handle(u: User, m: any) {
   const r = u.room;
-  if (banned(u.id)) return send(u, { t: 'err', code: 'ban' });
+  if (banned(u.id, 'mafia')) return send(u, { t: 'err', code: 'ban' });
   if (m.t === 'create' && !r) {
     const room: Room = { code: newCode(), lang: u.lang, open: !!m.open, host: u.id, seats: Array(m.size === 10 ? 10 : 6).fill(null), names: [], looks: [], game: new LocalGame(randomInt(2 ** 31)), playing: false, ready: new Set(), phase: '' };
     room.game.subscribe(() => broadcast(room));
@@ -114,7 +114,7 @@ function handle(u: User, m: any) {
     const report = String(m.text).match(/^!(?:shikoyat|report)\s+(.+)/i);
     if (report) return tellAdmins(`⚠️ Shikoyat: ${u.name} → ${report[1].slice(0, 100)}`);
     if (isBad(String(m.text))) {
-      const d = ban(u.id, `chat: ${m.text}`);
+      const d = ban(u.id, `chat: ${m.text}`, 'mafia');
       tellAdmins(`⛔ ${u.name}: ${d}\n${String(m.text).slice(0, 200)}`);
       return kick(u.id);
     }
@@ -177,7 +177,8 @@ mafiaWss.on('connection', (ws) => {
         u = { ws, id, name: (p?.admin ? '👑 ' : '') + (p?.name ?? (String(m.name).slice(0, 16) || 'Mehmon')), g: p?.g ?? (m.g === 'f' ? 'f' : 'm'),
           lang: p?.lang ?? (m.l === 'ru' || m.l === 'en' ? m.l : 'uz'), talk: p ? !!p.rules : true, said: 0 };
         users.set(id, u);
-        if (banned(id)) send(u, { t: 'err', code: 'ban' });
+        if (p) (p.bots ??= {}).mafia = true;
+        if (banned(id, 'mafia')) send(u, { t: 'err', code: 'ban' });
       } else if (u) handle(u, m);
     } catch (e) { console.error(e); }
   });
