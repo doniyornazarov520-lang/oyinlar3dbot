@@ -196,7 +196,7 @@ export function makeScene(canvas: HTMLCanvasElement) {
       const p = people[i];
       if (!p || !names[i] || i === me) return void (d.hidden = true);
       p.headPosition(point).y += 0.3; point.project(camera);
-      d.hidden = point.z > 1;
+      d.hidden = point.z > 1 || point.y > 0.55; // tepadagi panellar ustiga chiqmasin
       d.style.left = `${((point.x + 1) / 2) * canvas.clientWidth}px`; d.style.top = `${((1 - point.y) / 2) * canvas.clientHeight}px`;
       const text = (talking.has(names[i]) ? '🔊 ' : '') + names[i];
       if (d.textContent !== text) d.textContent = text;

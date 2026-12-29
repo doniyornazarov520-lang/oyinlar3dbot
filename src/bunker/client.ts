@@ -13,7 +13,18 @@ intro(scene.ready);
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
 const chat = document.querySelector<HTMLDivElement>('#chat')!;
 const input = chat.querySelector('input')!;
-let state: any = null, rooms: any[] = [], error = '', seated = -1, hidden = false;
+// Telefonda chat tugma bilan ochiladi; yonboshlaganda ekran shu holatda qulflanadi.
+const phone = matchMedia('(pointer: coarse), (max-height: 500px)');
+const chatButton = document.querySelector<HTMLButtonElement>('#chatbtn')!;
+let chatOpen = false;
+chatButton.onclick = () => { chatOpen = !chatOpen; render(); };
+const l = new URLSearchParams(location.search).get('l');
+document.querySelector('#rotate p')!.textContent = l === 'en' ? 'Turn your phone sideways' : l === 'ru' ? 'Поверните телефон горизонтально' : 'Telefonni yonboshga buring';
+if (tg?.isVersionAtLeast?.('8.0') && phone.matches) {
+  const orient = () => (matchMedia('(orientation: landscape)').matches ? tg.lockOrientation?.() : tg.unlockOrientation?.());
+  orient(); addEventListener('resize', orient);
+}
+let state: any = null, rooms: any[] = [], error = '', seated = -1, hidden = matchMedia('(pointer: coarse), (max-height: 500px)').matches;
 const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws-bunker`);
 const send = (m: object) => ws.readyState === 1 && ws.send(JSON.stringify(m));
 ws.onopen = () => { send({ t: 'hello', init: tg?.initData ?? '' }); render(); };
@@ -61,7 +72,8 @@ function render() {
   const g = state?.g;
   if (!g || g.phase === 'end') { player.pause(); talking.clear(); sub.hidden = true; }
   names();
-  chat.hidden = !state;
+  chatButton.hidden = !state;
+  chat.hidden = !state || (phone.matches && !chatOpen);
   ui.replaceChildren();
   if (error) ui.append(el('p', error, undefined, 'err'));
   if (!state) {
