@@ -22,7 +22,7 @@ const mic = voice(send, () => render(), (on) => send({ t: 'talk', on }));
 const lang = new URLSearchParams(location.search).get('l') ?? 'uz';
 const talking = new Set<string>();
 const player = new Audio();
-addEventListener('pointerdown', () => { player.muted = true; player.src = `/voice/bunker/uz/m/0.mp3`; void player.play().catch(() => {}).then(() => { player.muted = false; }); }, { once: true });
+addEventListener('pointerdown', () => { player.muted = true; player.src = `/voice/bunker/uz/m/0.mp3`; void player.play().then(() => player.pause()).catch(() => {}).then(() => { player.muted = false; }); }, { once: true });
 const sub = document.querySelector<HTMLDivElement>('#sub')!;
 const names = () => scene.names(state?.g ? state.g.players.map((p: any) => (p.alive ? p.name : '')) : [], talking);
 let hush = 0;
@@ -59,6 +59,7 @@ const box = (cls: string, ...kids: HTMLElement[]) => { const e = el('div', '', u
 
 function render() {
   const g = state?.g;
+  if (!g || g.phase === 'end') { player.pause(); talking.clear(); sub.hidden = true; }
   names();
   chat.hidden = !state;
   ui.replaceChildren();
